@@ -14,15 +14,29 @@ messy file names and older titles.
 
 ## Install
 
-Build (.NET SDK 9 or newer):
+In Jellyfin 10.11:
+
+1. **Dashboard > Plugins > Manage Repositories** (on some versions **Dashboard > Catalog >**
+   gear icon), add a repository with this URL:
+
+   `https://raw.githubusercontent.com/RakeshV0498/r_metadataFetcher/main/manifest.json`
+
+2. In the plugin **Catalog**, open **Metadata Fetcher** and choose **Install**.
+3. Restart Jellyfin.
+
+Jellyfin downloads without signing in to GitHub, so this GitHub repository must be public.
+
+If you earlier copied the DLL in by hand, delete that `MetadataFetcher_1.0.0.0` folder first.
+
+## Release a new version
+
+Raise `<Version>` in the `.csproj`, set `CHANGELOG` in `scripts/package.py`, then:
 
 ```sh
-dotnet publish Jellyfin.Plugin.MetadataFetcher -c Release -o dist
+python3 scripts/package.py
 ```
 
-Copy `dist/Jellyfin.Plugin.MetadataFetcher.dll` into a new folder
-`plugins/MetadataFetcher_1.0.0.0/` inside Jellyfin's data directory
-(`/config/plugins/` in the official Docker image), then restart Jellyfin.
+Commit `manifest.json` and the new zip in `releases/`, and get them onto `main`.
 
 ## Set up
 
