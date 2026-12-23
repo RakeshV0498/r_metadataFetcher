@@ -4,11 +4,12 @@ using System.Text.RegularExpressions;
 using Jellyfin.Plugin.MetadataFetcher.Configuration;
 using Jellyfin.Plugin.MetadataFetcher.Matching;
 using Jellyfin.Plugin.MetadataFetcher.Parsing;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.MetadataFetcher.Sources;
 
 /// <summary>Facts from Wikidata, plot summary and poster from Wikipedia.</summary>
-public partial class WikidataSource(IHttpClientFactory httpClientFactory, Func<PluginConfiguration> configuration) : IMovieSource
+public partial class WikidataSource(ApiClient api, Func<PluginConfiguration> configuration, ILogger<WikidataSource> logger) : IMovieSource
 {
     private const string Api = "https://www.wikidata.org/w/api.php?format=json&";
 
@@ -27,7 +28,7 @@ public partial class WikidataSource(IHttpClientFactory httpClientFactory, Func<P
         var found = new Dictionary<string, Candidate>();
         foreach (var title in query.Titles.Take(3))
         {
-            var json = await httpClientFactory.GetJsonAsync(
+            var json = await api.GetJsonAsync(
                 Api + "action=query&list=search&srlimit=10&srsearch=" + Uri.EscapeDataString(title + filter),
                 cancellationToken).ConfigureAwait(false);
             var ids = json.Get("query")?.Items("search").Select(r => r.Str("title")).OfType<string>()
@@ -56,7 +57,7 @@ public partial class WikidataSource(IHttpClientFactory httpClientFactory, Func<P
     {
         if (id.StartsWith("tt", StringComparison.Ordinal))
         {
-            var json = await httpClientFactory.GetJsonAsync(
+            var json = await api.GetJsonAsync(
                 Api + "action=query&list=search&srlimit=1&srsearch=" + Uri.EscapeDataString("haswbstatement:P345=" + id),
                 cancellationToken).ConfigureAwait(false);
             var hit = json.Get("query")?.Items("search").Select(r => r.Str("title")).FirstOrDefault();
@@ -104,7 +105,17 @@ public partial class WikidataSource(IHttpClientFactory httpClientFactory, Func<P
             }
         }
 
-        var (overview, poster) = await WikipediaAsync(movie, language, cancellationToken).ConfigureAwait(false);
+        // The plot and poster are extras: keep the facts if Wikipedia cannot be reached.
+        string? overview = null;
+        string? poster = null;
+        try
+        {
+            (overview, poster) = await WikipediaAsync(movie, language, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        {
+            logger.LogWarning("Wikipedia lookup failed for {Id}: {Error}", candidate.Id, ex.GetType().Name);
+        }
         var dates = Dates(movie).ToList();
 
         return new MovieDetails(candidate with { Overview = overview, PosterUrl = poster })
@@ -213,7 +224,7 @@ public partial class WikidataSource(IHttpClientFactory httpClientFactory, Func<P
             }
 
             // pilicense=any includes film posters, which are mostly non-free images.
-            var json = await httpClientFactory.GetJsonAsync(
+            var json = await api.GetJsonAsync(
                 $"https://{code}.wikipedia.org/w/api.php?format=json&action=query&prop=extracts%7Cpageimages&exintro=1&explaintext=1&piprop=original&pilicense=any&redirects=1&titles={Uri.EscapeDataString(title)}",
                 cancellationToken).ConfigureAwait(false);
             if (json.Get("query")?.Get("pages") is JsonElement pages)
@@ -235,7 +246,7 @@ public partial class WikidataSource(IHttpClientFactory httpClientFactory, Func<P
         // The API accepts at most 50 ids per request.
         foreach (var chunk in ids.Chunk(50))
         {
-            var json = await httpClientFactory.GetJsonAsync(
+            var json = await api.GetJsonAsync(
                 Api + "action=wbgetentities&props=" + Uri.EscapeDataString(props)
                     + "&languages=" + Uri.EscapeDataString(string.Join('|', languages.Append("mul")))
                     + "&ids=" + Uri.EscapeDataString(string.Join('|', chunk)),

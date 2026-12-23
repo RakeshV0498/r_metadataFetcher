@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.MetadataFetcher.Matching;
+using Jellyfin.Plugin.MetadataFetcher.Sources;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Providers;
@@ -8,7 +9,7 @@ using MediaBrowser.Model.Providers;
 namespace Jellyfin.Plugin.MetadataFetcher.Providers;
 
 /// <summary>Posters and backdrops for films the plugin can identify.</summary>
-public class MovieImageProvider(MovieFinder finder, IHttpClientFactory httpClientFactory) : IRemoteImageProvider, IHasOrder
+public class MovieImageProvider(MovieFinder finder, ApiClient api) : IRemoteImageProvider, IHasOrder
 {
     public string Name => Plugin.PluginName;
 
@@ -37,5 +38,5 @@ public class MovieImageProvider(MovieFinder finder, IHttpClientFactory httpClien
     }
 
     public Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken) =>
-        ImageRequest.GetAsync(httpClientFactory, url, cancellationToken);
+        api.SendAsync(url, null, cancellationToken);
 }

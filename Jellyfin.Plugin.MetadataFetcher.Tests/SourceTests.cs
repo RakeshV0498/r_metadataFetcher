@@ -47,12 +47,12 @@ public class SourceTests
 
     private static MovieFinder Finder(Func<Uri, string> respond, PluginConfiguration configuration)
     {
-        var factory = new FakeFactory(respond);
+        var api = new ApiClient(new FakeFactory(respond), () => configuration) { WikimediaInterval = TimeSpan.Zero };
         IMovieSource[] sources =
         [
-            new TmdbSource(factory, () => configuration),
-            new OmdbSource(factory, () => configuration),
-            new WikidataSource(factory, () => configuration)
+            new TmdbSource(api, () => configuration),
+            new OmdbSource(api, () => configuration),
+            new WikidataSource(api, () => configuration, NullLogger<WikidataSource>.Instance)
         ];
         return new MovieFinder(sources, NullLogger<MovieFinder>.Instance);
     }
@@ -73,6 +73,19 @@ public class SourceTests
         Assert.Equal(TimeSpan.FromMinutes(148), details.Runtime);
         Assert.Contains(details.Credits, c => c is { Name: "Rishab Shetty", Kind: CreditKind.Director });
         Assert.Contains(details.Credits, c => c is { Kind: CreditKind.Actor, Role: "Shiva" });
+    }
+
+    [Fact]
+    public async Task Wikidata_KeepsFactsWhenWikipediaFails()
+    {
+        var finder = Finder(
+            uri => uri.Host == "en.wikipedia.org" ? throw new HttpRequestException("throttled") : Wikidata(uri),
+            new PluginConfiguration());
+
+        var details = await finder.FindAsync(new MovieInfo { Name = "Kantara", Year = 2022 }, CancellationToken.None);
+
+        Assert.Equal("tt0000001", details?.Match.ImdbId);
+        Assert.Null(details?.Match.Overview);
     }
 
     [Fact]
@@ -134,14 +147,36 @@ public class SourceTests
         Assert.Equal(2, details.Credits.Count);
     }
 
-    private sealed class FakeFactory(Func<Uri, string> respond) : HttpMessageHandler, IHttpClientFactory
+    [Fact]
+    public async Task ApiClient_RetriesWhenThrottledThenCaches()
+    {
+        var calls = 0;
+        var factory = new FakeFactory(_ => """{"ok":true}""", () => ++calls == 1);
+        using var api = new ApiClient(factory, () => new PluginConfiguration()) { WikimediaInterval = TimeSpan.Zero };
+
+        await api.GetJsonAsync("https://www.wikidata.org/x", CancellationToken.None);
+        await api.GetJsonAsync("https://www.wikidata.org/x", CancellationToken.None);
+
+        Assert.Equal(2, calls);
+    }
+
+    private sealed class FakeFactory(Func<Uri, string> respond, Func<bool>? throttle = null) : HttpMessageHandler, IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(this, false);
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (throttle?.Invoke() == true)
+            {
+                var limited = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+                limited.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
+                return Task.FromResult(limited);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(respond(request.RequestUri!), Encoding.UTF8, "application/json")
             });
+        }
     }
 }

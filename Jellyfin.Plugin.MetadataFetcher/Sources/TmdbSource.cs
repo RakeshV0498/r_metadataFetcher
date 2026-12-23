@@ -7,7 +7,7 @@ using Jellyfin.Plugin.MetadataFetcher.Parsing;
 namespace Jellyfin.Plugin.MetadataFetcher.Sources;
 
 /// <summary>TMDb, searched with every title variant and checked against alternative titles.</summary>
-public class TmdbSource(IHttpClientFactory httpClientFactory, Func<PluginConfiguration> configuration) : IMovieSource
+public class TmdbSource(ApiClient api, Func<PluginConfiguration> configuration) : IMovieSource
 {
     private const string Api = "https://api.themoviedb.org/3/";
     private const string Images = "https://image.tmdb.org/t/p/";
@@ -166,10 +166,10 @@ public class TmdbSource(IHttpClientFactory httpClientFactory, Func<PluginConfigu
         var key = configuration().TmdbApiKey.Trim();
         if (key.StartsWith("eyJ", StringComparison.Ordinal))
         {
-            return httpClientFactory.GetJsonAsync(Api + path, cancellationToken, key);
+            return api.GetJsonAsync(Api + path, cancellationToken, key);
         }
 
         var separator = path.Contains('?', StringComparison.Ordinal) ? "&" : "?";
-        return httpClientFactory.GetJsonAsync(Api + path + separator + "api_key=" + Uri.EscapeDataString(key), cancellationToken);
+        return api.GetJsonAsync(Api + path + separator + "api_key=" + Uri.EscapeDataString(key), cancellationToken);
     }
 }

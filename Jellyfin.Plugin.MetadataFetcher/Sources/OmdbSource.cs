@@ -7,7 +7,7 @@ using Jellyfin.Plugin.MetadataFetcher.Parsing;
 namespace Jellyfin.Plugin.MetadataFetcher.Sources;
 
 /// <summary>OMDb (IMDb data).</summary>
-public class OmdbSource(IHttpClientFactory httpClientFactory, Func<PluginConfiguration> configuration) : IMovieSource
+public class OmdbSource(ApiClient api, Func<PluginConfiguration> configuration) : IMovieSource
 {
     public string Name => "omdb";
 
@@ -89,7 +89,7 @@ public class OmdbSource(IHttpClientFactory httpClientFactory, Func<PluginConfigu
     }
 
     private Task<JsonElement> GetAsync(string query, CancellationToken cancellationToken) =>
-        httpClientFactory.GetJsonAsync(
+        api.GetJsonAsync(
             "https://www.omdbapi.com/?apikey=" + Uri.EscapeDataString(configuration().OmdbApiKey.Trim()) + "&" + query,
             cancellationToken);
 }

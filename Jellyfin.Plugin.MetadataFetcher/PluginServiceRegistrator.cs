@@ -15,6 +15,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Func<PluginConfiguration>>(
             () => Plugin.Instance?.Configuration ?? new PluginConfiguration());
 
+        serviceCollection.AddSingleton<ApiClient>();
+
         // Registration order is the order in which sources are tried.
         serviceCollection.AddSingleton<IMovieSource, TmdbSource>();
         serviceCollection.AddSingleton<IMovieSource, OmdbSource>();

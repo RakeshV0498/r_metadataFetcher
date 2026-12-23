@@ -26,9 +26,10 @@ public static class MatchScorer
             }
         }
 
-        if (query.Year is int year && candidate.Year is int found)
+        if (query.Year is int year)
         {
-            best -= Math.Abs(year - found) switch { 0 => 0, 1 => 0.05, _ => 0.5 };
+            // An entry without a date must not tie with one whose year is confirmed.
+            best -= candidate.Year is int found ? Math.Abs(year - found) switch { 0 => 0, 1 => 0.05, _ => 0.5 } : 0.03;
         }
 
         return best;

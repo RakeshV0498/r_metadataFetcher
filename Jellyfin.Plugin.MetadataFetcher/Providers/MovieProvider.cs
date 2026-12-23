@@ -1,7 +1,6 @@
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.MetadataFetcher.Matching;
 using Jellyfin.Plugin.MetadataFetcher.Sources;
-using MediaBrowser.Common.Net;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Providers;
@@ -11,7 +10,7 @@ using MediaBrowser.Model.Providers;
 namespace Jellyfin.Plugin.MetadataFetcher.Providers;
 
 /// <summary>Fallback movie metadata provider.</summary>
-public class MovieProvider(MovieFinder finder, IHttpClientFactory httpClientFactory)
+public class MovieProvider(MovieFinder finder, ApiClient api)
     : IRemoteMetadataProvider<Movie, MovieInfo>, IHasOrder
 {
     public string Name => Plugin.PluginName;
@@ -87,7 +86,7 @@ public class MovieProvider(MovieFinder finder, IHttpClientFactory httpClientFact
     }
 
     public Task<HttpResponseMessage> GetImageResponse(string url, CancellationToken cancellationToken) =>
-        ImageRequest.GetAsync(httpClientFactory, url, cancellationToken);
+        api.SendAsync(url, null, cancellationToken);
 
     private static void SetIds(IHasProviderIds item, Candidate match)
     {
@@ -101,15 +100,5 @@ public class MovieProvider(MovieFinder finder, IHttpClientFactory httpClientFact
         {
             item.SetProviderId(MetadataProvider.Tmdb, match.TmdbId);
         }
-    }
-}
-
-internal static class ImageRequest
-{
-    public static Task<HttpResponseMessage> GetAsync(IHttpClientFactory factory, string url, CancellationToken cancellationToken)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.TryAddWithoutValidation("User-Agent", Http.UserAgent);
-        return factory.CreateClient(NamedClient.Default).SendAsync(request, cancellationToken);
     }
 }

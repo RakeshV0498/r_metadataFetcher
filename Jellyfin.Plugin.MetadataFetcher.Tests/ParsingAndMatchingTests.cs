@@ -57,6 +57,16 @@ public class ParsingAndMatchingTests
     }
 
     [Fact]
+    public void PickBest_PrefersConfirmedYearOverUndatedEntry()
+    {
+        var best = MatchScorer.PickBest(
+            new TitleQuery(["Sathi Leelavathi"], 1936),
+            [new Candidate("x", "1", "Sathi Leelavathi"), new Candidate("x", "2", "Sathi Leelavathi") { Year = 1936 }]);
+
+        Assert.Equal("2", best?.Id);
+    }
+
+    [Fact]
     public void PickBest_RejectsAmbiguityWithoutYear()
     {
         var best = MatchScorer.PickBest(

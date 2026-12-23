@@ -26,11 +26,19 @@ Copy `dist/Jellyfin.Plugin.MetadataFetcher.dll` into a new folder
 
 ## Set up
 
-1. **Dashboard > Plugins > Metadata Fetcher**: enter API keys if you have them.
+1. **Dashboard > Plugins > Metadata Fetcher**: enter API keys if you have them. Under
+   **Contact for Wikimedia** you can add an email address or web page; it is sent only to
+   Wikipedia and Wikidata, which may limit anonymous clients more strictly.
 2. **Dashboard > Libraries > (your movie library) > Manage library**: tick **Metadata Fetcher**
    under both metadata downloaders and image fetchers, and move it **below** the built-in
    providers so that it only fills what they leave empty.
 3. Refresh the metadata of films that are missing it, choosing **Search for missing metadata**.
+
+## Limits
+
+- Wikimedia rate-limits requests. The plugin paces and retries them, so a large first scan
+  can be slow, and some films may need a second refresh.
+- A file name without a year is often ambiguous. Naming files `Title (Year).mkv` works best.
 
 ## Test
 

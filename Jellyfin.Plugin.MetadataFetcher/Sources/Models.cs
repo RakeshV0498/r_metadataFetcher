@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Jellyfin.Plugin.MetadataFetcher.Parsing;
 
 namespace Jellyfin.Plugin.MetadataFetcher.Sources;
@@ -67,4 +68,25 @@ public interface IMovieSource
 
     /// <summary>Loads a film by this source's own id, or by IMDb id where supported.</summary>
     Task<MovieDetails?> GetDetailsAsync(string id, string? language, CancellationToken cancellationToken);
+}
+
+internal static class Json
+{
+    public static JsonElement? Get(this JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) ? value : null;
+
+    public static string? Str(this JsonElement element, string name)
+    {
+        var value = element.Get(name);
+        var text = value?.ValueKind switch
+        {
+            JsonValueKind.String => value.Value.GetString(),
+            JsonValueKind.Number => value.Value.GetRawText(),
+            _ => null
+        };
+        return string.IsNullOrWhiteSpace(text) || text == "N/A" ? null : text;
+    }
+
+    public static IEnumerable<JsonElement> Items(this JsonElement element, string name) =>
+        element.Get(name) is { ValueKind: JsonValueKind.Array } array ? array.EnumerateArray() : [];
 }

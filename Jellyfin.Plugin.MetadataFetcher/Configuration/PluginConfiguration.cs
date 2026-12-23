@@ -11,6 +11,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>OMDb API key. Empty disables OMDb.</summary>
     public string OmdbApiKey { get; set; } = string.Empty;
 
+    /// <summary>Optional email or URL sent to Wikimedia so it can reach the server's operator.</summary>
+    public string ContactInfo { get; set; } = string.Empty;
+
     public bool EnableWikidata { get; set; } = true;
 
     /// <summary>Comma separated language codes whose Wikidata titles are matched against file names.</summary>

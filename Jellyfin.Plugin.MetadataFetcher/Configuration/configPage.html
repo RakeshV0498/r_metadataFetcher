@@ -28,6 +28,10 @@
                     <input is="emby-input" type="text" id="SearchLanguages" label="Title languages" />
                     <div class="fieldDescription">Comma separated codes, for example: en,hi,kn,ta,te,ml</div>
                 </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="ContactInfo" label="Contact for Wikimedia (optional)" />
+                    <div class="fieldDescription">An email address or web page, sent with Wikidata and Wikipedia requests. Without one, Wikimedia may limit requests more strictly.</div>
+                </div>
                 <button is="emby-button" type="submit" class="raised button-submit block">
                     <span>Save</span>
                 </button>
@@ -38,7 +42,7 @@
         (function () {
             var pluginId = '7c1f4d2a-93be-4a58-b0c6-2f8d5e417a9b';
             var page = document.querySelector('#MetadataFetcherConfigPage');
-            var textFields = ['TmdbApiKey', 'OmdbApiKey', 'SearchLanguages'];
+            var textFields = ['TmdbApiKey', 'OmdbApiKey', 'SearchLanguages', 'ContactInfo'];
 
             page.addEventListener('pageshow', function () {
                 Dashboard.showLoadingMsg();
