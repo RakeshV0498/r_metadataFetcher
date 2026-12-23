@@ -7,9 +7,11 @@ messy file names and older titles.
 
 1. The file and folder names are cleaned (site names, release tags, quality, language suffixes)
    and split into possible titles and a year.
-2. Sources are tried in order: TMDb, OMDb, then Wikidata with Wikipedia.
-   TMDb and OMDb are skipped unless you enter an API key.
-3. A film is applied automatically only when the title and year agree closely and no other
+2. The cleaned titles are first searched with the TMDb plugin already on your server (no key
+   needed). On a match only the title, year, plot and ids are set, and TheMovieDb supplies the rest.
+3. Otherwise it tries TMDb and OMDb (only with your own API keys), then Wikidata with Wikipedia,
+   and still links the result to the server's TMDb record when there is one.
+4. A film is applied automatically only when the title and year agree closely and no other
    film fits equally well. Otherwise nothing is changed, and you can use **Identify** to pick one.
 
 ## Install
@@ -43,9 +45,12 @@ Commit `manifest.json` and the new zip in `releases/`, and get them onto `main`.
 1. **Dashboard > Plugins > Metadata Fetcher**: enter API keys if you have them. Under
    **Contact for Wikimedia** you can add an email address or web page; it is sent only to
    Wikipedia and Wikidata, which may limit anonymous clients more strictly.
+   Banners, logos and thumbs need a free personal API key from <https://fanart.tv>.
 2. **Dashboard > Libraries > (your movie library) > Manage library**: tick **Metadata Fetcher**
-   under both metadata downloaders and image fetchers, and move it **below** the built-in
-   providers so that it only fills what they leave empty.
+   under both metadata downloaders and image fetchers. Under **metadata downloaders**, move it
+   **above TheMovieDb**, so TheMovieDb receives the ids it finds in the same refresh. Under
+   **image fetchers**, keep it below the built-in providers. Make sure the image types you want
+   (Banner, Logo, Thumb) are enabled for the library.
 3. Refresh the metadata of films that are missing it, choosing **Search for missing metadata**.
 
 ## Limits

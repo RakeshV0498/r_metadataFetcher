@@ -14,6 +14,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Optional email or URL sent to Wikimedia so it can reach the server's operator.</summary>
     public string ContactInfo { get; set; } = string.Empty;
 
+    /// <summary>Personal fanart.tv API key. Empty disables fanart.tv artwork.</summary>
+    public string FanartApiKey { get; set; } = string.Empty;
+
+    /// <summary>Match films against the server's own TMDb plugin first.</summary>
+    public bool UseServerTmdb { get; set; } = true;
+
     public bool EnableWikidata { get; set; } = true;
 
     /// <summary>Comma separated language codes whose Wikidata titles are matched against file names.</summary>

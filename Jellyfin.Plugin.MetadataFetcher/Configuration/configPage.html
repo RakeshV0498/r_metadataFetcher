@@ -18,6 +18,16 @@
                     <input is="emby-input" type="password" id="OmdbApiKey" label="OMDb API key" />
                     <div class="fieldDescription">Leave empty to skip OMDb.</div>
                 </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="password" id="FanartApiKey" label="fanart.tv API key" />
+                    <div class="fieldDescription">For banners, logos and thumbs. Leave empty to skip fanart.tv.</div>
+                </div>
+                <div class="checkboxContainer">
+                    <label>
+                        <input is="emby-checkbox" type="checkbox" id="UseServerTmdb" />
+                        <span>Match against the server's TMDb plugin first (no key needed)</span>
+                    </label>
+                </div>
                 <div class="checkboxContainer">
                     <label>
                         <input is="emby-checkbox" type="checkbox" id="EnableWikidata" />
@@ -42,7 +52,7 @@
         (function () {
             var pluginId = '7c1f4d2a-93be-4a58-b0c6-2f8d5e417a9b';
             var page = document.querySelector('#MetadataFetcherConfigPage');
-            var textFields = ['TmdbApiKey', 'OmdbApiKey', 'SearchLanguages', 'ContactInfo'];
+            var textFields = ['TmdbApiKey', 'OmdbApiKey', 'SearchLanguages', 'ContactInfo', 'FanartApiKey'];
 
             page.addEventListener('pageshow', function () {
                 Dashboard.showLoadingMsg();
@@ -51,6 +61,7 @@
                         page.querySelector('#' + name).value = config[name] || '';
                     });
                     page.querySelector('#EnableWikidata').checked = config.EnableWikidata;
+                    page.querySelector('#UseServerTmdb').checked = config.UseServerTmdb;
                     Dashboard.hideLoadingMsg();
                 });
             });
@@ -63,6 +74,7 @@
                         config[name] = page.querySelector('#' + name).value.trim();
                     });
                     config.EnableWikidata = page.querySelector('#EnableWikidata').checked;
+                    config.UseServerTmdb = page.querySelector('#UseServerTmdb').checked;
                     ApiClient.updatePluginConfiguration(pluginId, config)
                         .then(Dashboard.processPluginConfigurationUpdateResult);
                 });

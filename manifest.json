@@ -8,6 +8,14 @@
     "category": "Metadata",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Match films against the server's TMDb plugin; add fanart.tv banners, logos and thumbs.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/RakeshV0498/r_metadataFetcher/main/releases/metadata-fetcher_1.1.0.0.zip",
+        "checksum": "b03bc14cdb1f6264f8a6561382108e4e",
+        "timestamp": "2026-12-23T03:22:31Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "Initial release.",
         "targetAbi": "10.11.0.0",

@@ -41,7 +41,7 @@ public class MovieFinder(IEnumerable<IMovieSource> sources, ILogger<MovieFinder>
         var byId = await FindByIdAsync(info, enabled, language, cancellationToken).ConfigureAwait(false);
         if (byId is not null)
         {
-            return byId;
+            return await LinkToServerTmdbAsync(byId, enabled, language, cancellationToken).ConfigureAwait(false);
         }
 
         // A known id that no source has must not be replaced by a guess from the file name.
@@ -66,7 +66,7 @@ public class MovieFinder(IEnumerable<IMovieSource> sources, ILogger<MovieFinder>
             }).ConfigureAwait(false);
             if (details is not null)
             {
-                return details;
+                return await LinkToServerTmdbAsync(details, enabled, language, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -94,6 +94,49 @@ public class MovieFinder(IEnumerable<IMovieSource> sources, ILogger<MovieFinder>
         return results.OrderByDescending(c => MatchScorer.Score(query, c)).Take(20).ToList();
     }
 
+    /// <summary>
+    /// Swaps a match from another source for the server's TMDb record of the same film, so that the
+    /// title and ids are the ones the TMDb plugin knows. Keeps the match when TMDb has no such film.
+    /// </summary>
+    private async Task<MovieDetails> LinkToServerTmdbAsync(MovieDetails details, List<IMovieSource> enabled, string? language, CancellationToken cancellationToken)
+    {
+        var server = enabled.FirstOrDefault(s => s.Name == ServerTmdbSource.SourceName);
+        var match = details.Match;
+        if (server is null || match.Source == ServerTmdbSource.SourceName)
+        {
+            return details;
+        }
+
+        var linked = await TryAsync(server, async () =>
+        {
+            foreach (var id in new[] { match.TmdbId, match.ImdbId }.OfType<string>())
+            {
+                if (await server.GetDetailsAsync(id, language, cancellationToken).ConfigureAwait(false) is MovieDetails byId)
+                {
+                    return byId;
+                }
+            }
+
+            // Without a shared id, only a title and year match is trusted.
+            if (match.Year is null)
+            {
+                return null;
+            }
+
+            var titles = new[] { match.Title, match.OriginalTitle }.OfType<string>().Distinct().ToList();
+            var query = new TitleQuery(titles, match.Year);
+            var best = MatchScorer.PickBest(query, await server.SearchAsync(query, language, cancellationToken).ConfigureAwait(false));
+            return best is null ? null : new MovieDetails(best);
+        }).ConfigureAwait(false);
+
+        if (linked is null)
+        {
+            return details;
+        }
+
+        return linked with { Match = linked.Match with { ImdbId = linked.Match.ImdbId ?? match.ImdbId } };
+    }
+
     private async Task<MovieDetails?> FindByIdAsync(ItemLookupInfo info, List<IMovieSource> enabled, string? language, CancellationToken cancellationToken)
     {
         var lookups = new List<(IMovieSource Source, string Id)>();
@@ -107,7 +150,7 @@ public class MovieFinder(IEnumerable<IMovieSource> sources, ILogger<MovieFinder>
                 lookups.Insert(0, (source, own[1]));
             }
 
-            if (source.Name == "tmdb" && tmdb is not null)
+            if (source.Name is "tmdb" or ServerTmdbSource.SourceName && tmdb is not null)
             {
                 lookups.Add((source, tmdb));
             }

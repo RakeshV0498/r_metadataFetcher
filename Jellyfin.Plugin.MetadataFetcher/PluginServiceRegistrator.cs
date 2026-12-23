@@ -17,7 +17,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 
         serviceCollection.AddSingleton<ApiClient>();
 
+        serviceCollection.AddSingleton<IServerTmdb, ServerTmdb>();
+        serviceCollection.AddSingleton<FanartSource>();
+
         // Registration order is the order in which sources are tried.
+        serviceCollection.AddSingleton<IMovieSource, ServerTmdbSource>();
         serviceCollection.AddSingleton<IMovieSource, TmdbSource>();
         serviceCollection.AddSingleton<IMovieSource, OmdbSource>();
         serviceCollection.AddSingleton<IMovieSource, WikidataSource>();

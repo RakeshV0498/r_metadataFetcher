@@ -5,6 +5,7 @@ using Jellyfin.Plugin.MetadataFetcher.Matching;
 using Jellyfin.Plugin.MetadataFetcher.Sources;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Providers;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -145,6 +146,85 @@ public class SourceTests
         Assert.Null(details.Match.Overview);
         Assert.Equal(TimeSpan.FromMinutes(90), details.Runtime);
         Assert.Equal(2, details.Credits.Count);
+    }
+
+    [Fact]
+    public async Task ServerTmdb_MatchesMessyFileName()
+    {
+        var finder = ServerFinder(new FakeServerTmdb(info => info.Name == "Kantara" ? [Hit("7", "Kantara", 2022)] : []), Wikidata);
+        var info = new MovieInfo { Name = "Kantara 1080p", Path = "/m/Kantara.2022.WEB-DL.mkv" };
+
+        var details = await finder.FindAsync(info, CancellationToken.None);
+
+        Assert.Equal("server-tmdb:7", details?.Match.Key);
+        Assert.Equal("7", details?.Match.TmdbId);
+    }
+
+    [Fact]
+    public async Task ServerTmdb_ReplacesOtherTitleThroughImdbId()
+    {
+        var finder = ServerFinder(
+            new FakeServerTmdb(info => info.GetProviderId(MetadataProvider.Imdb) == "tt0000001" ? [Hit("7", "Kantara: A Legend", 2022)] : []),
+            Wikidata);
+
+        var details = await finder.FindAsync(new MovieInfo { Name = "Kantara", Year = 2022 }, CancellationToken.None);
+
+        Assert.Equal("Kantara: A Legend", details?.Match.Title);
+        Assert.Equal("tt0000001", details?.Match.ImdbId);
+    }
+
+    [Fact]
+    public async Task ServerTmdb_KeepsOtherMatchWhenTmdbHasNothing()
+    {
+        var finder = ServerFinder(new FakeServerTmdb(_ => []), Wikidata);
+
+        var details = await finder.FindAsync(new MovieInfo { Name = "Kantara", Year = 2022 }, CancellationToken.None);
+
+        Assert.Equal("wikidata:Q1", details?.Match.Key);
+    }
+
+    [Fact]
+    public async Task Fanart_MapsImageTypesAndPrefersLanguage()
+    {
+        using var api = new ApiClient(
+            new FakeFactory(_ => """
+                {"moviebanner":[{"url":"http://assets.fanart.tv/de.jpg","lang":"de","likes":"9"},{"url":"http://assets.fanart.tv/en.jpg","lang":"en","likes":"1"}],
+                 "hdmovielogo":[{"url":"https://assets.fanart.tv/logo.png","lang":"en","likes":"2"}],
+                 "moviethumb":[{"url":"https://assets.fanart.tv/thumb.jpg","lang":"00","likes":"0"}]}
+                """),
+            () => new PluginConfiguration());
+        var fanart = new FanartSource(api, () => new PluginConfiguration { FanartApiKey = "key" }, NullLogger<FanartSource>.Instance);
+
+        var images = await fanart.GetImagesAsync("7", null, "en", CancellationToken.None);
+
+        Assert.Equal([ImageType.Banner, ImageType.Banner, ImageType.Logo, ImageType.Thumb], images.Select(i => i.Type));
+        Assert.Equal("https://assets.fanart.tv/en.jpg", images[0].Url);
+        Assert.Null(images[3].Language);
+    }
+
+    private static RemoteSearchResult Hit(string id, string name, int year)
+    {
+        var result = new RemoteSearchResult { Name = name, ProductionYear = year };
+        result.SetProviderId(MetadataProvider.Tmdb, id);
+        return result;
+    }
+
+    private static MovieFinder ServerFinder(IServerTmdb server, Func<Uri, string> respond)
+    {
+        var configuration = new PluginConfiguration();
+        var api = new ApiClient(new FakeFactory(respond), () => configuration) { WikimediaInterval = TimeSpan.Zero };
+        IMovieSource[] sources =
+        [
+            new ServerTmdbSource(server, () => configuration),
+            new WikidataSource(api, () => configuration, NullLogger<WikidataSource>.Instance)
+        ];
+        return new MovieFinder(sources, NullLogger<MovieFinder>.Instance);
+    }
+
+    private sealed class FakeServerTmdb(Func<MovieInfo, RemoteSearchResult[]> respond) : IServerTmdb
+    {
+        public Task<IEnumerable<RemoteSearchResult>> SearchAsync(MovieInfo info, CancellationToken cancellationToken) =>
+            Task.FromResult<IEnumerable<RemoteSearchResult>>(respond(info));
     }
 
     [Fact]

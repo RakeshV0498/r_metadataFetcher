@@ -1,0 +1,109 @@
+using System.Globalization;
+using Jellyfin.Plugin.MetadataFetcher.Configuration;
+using Jellyfin.Plugin.MetadataFetcher.Matching;
+using Jellyfin.Plugin.MetadataFetcher.Parsing;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Providers;
+using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Providers;
+
+namespace Jellyfin.Plugin.MetadataFetcher.Sources;
+
+/// <summary>Search through the TMDb plugin that ships with Jellyfin.</summary>
+public interface IServerTmdb
+{
+    Task<IEnumerable<RemoteSearchResult>> SearchAsync(MovieInfo info, CancellationToken cancellationToken);
+}
+
+public class ServerTmdb(IProviderManager providerManager) : IServerTmdb
+{
+    public Task<IEnumerable<RemoteSearchResult>> SearchAsync(MovieInfo info, CancellationToken cancellationToken) =>
+        providerManager.GetRemoteSearchResults<Movie, MovieInfo>(
+            new RemoteSearchQuery<MovieInfo>
+            {
+                SearchInfo = info,
+                SearchProviderName = "TheMovieDb",
+                IncludeDisabledProviders = true
+            },
+            cancellationToken);
+}
+
+/// <summary>
+/// Identifies films against the server's TMDb plugin, so titles and ids agree with it and it can
+/// supply the details. Needs no API key.
+/// </summary>
+public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> configuration) : IMovieSource
+{
+    public const string SourceName = "server-tmdb";
+
+    public string Name => SourceName;
+
+    public bool IsEnabled => configuration().UseServerTmdb;
+
+    public async Task<IReadOnlyList<Candidate>> SearchAsync(TitleQuery query, string? language, CancellationToken cancellationToken)
+    {
+        var found = new Dictionary<string, Candidate>();
+        foreach (var title in query.Titles.Take(3))
+        {
+            var results = await QueryAsync(new MovieInfo { Name = title, Year = query.Year, MetadataLanguage = language }, cancellationToken).ConfigureAwait(false);
+            if (results.Count == 0 && query.Year is not null)
+            {
+                results = await QueryAsync(new MovieInfo { Name = title, MetadataLanguage = language }, cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var candidate in results)
+            {
+                found.TryAdd(candidate.Id, candidate);
+            }
+
+            if (MatchScorer.PickBest(query, found.Values) is not null)
+            {
+                break;
+            }
+        }
+
+        return found.Values.ToList();
+    }
+
+    public async Task<MovieDetails?> GetDetailsAsync(string id, string? language, CancellationToken cancellationToken)
+    {
+        var info = new MovieInfo { MetadataLanguage = language };
+        var byImdb = id.StartsWith("tt", StringComparison.Ordinal);
+        info.SetProviderId(byImdb ? MetadataProvider.Imdb : MetadataProvider.Tmdb, id);
+
+        var hit = (await tmdb.SearchAsync(info, cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+        if (hit is null || ToCandidate(hit) is not Candidate candidate)
+        {
+            return null;
+        }
+
+        if (byImdb)
+        {
+            candidate = candidate with { ImdbId = id };
+        }
+
+        return new MovieDetails(candidate) { PremiereDate = hit.PremiereDate };
+    }
+
+    private static Candidate? ToCandidate(RemoteSearchResult result)
+    {
+        var id = result.GetProviderId(MetadataProvider.Tmdb);
+        if (id is null || string.IsNullOrWhiteSpace(result.Name))
+        {
+            return null;
+        }
+
+        return new Candidate(SourceName, id, result.Name)
+        {
+            Year = result.ProductionYear ?? result.PremiereDate?.Year,
+            Overview = result.Overview,
+            PosterUrl = result.ImageUrl,
+            ImdbId = result.GetProviderId(MetadataProvider.Imdb),
+            TmdbId = id.ToString(CultureInfo.InvariantCulture)
+        };
+    }
+
+    private async Task<List<Candidate>> QueryAsync(MovieInfo info, CancellationToken cancellationToken) =>
+        (await tmdb.SearchAsync(info, cancellationToken).ConfigureAwait(false))
+            .Take(10).Select(ToCandidate).OfType<Candidate>().ToList();
+}
