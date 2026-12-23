@@ -1,0 +1,13 @@
+---
+name: "Metadata Fetcher"
+guid: "7c1f4d2a-93be-4a58-b0c6-2f8d5e417a9b"
+version: "1.0.0.0"
+targetAbi: "10.11.0.0"
+framework: "net9.0"
+overview: "Fallback movie metadata"
+description: "Fallback movie metadata for films other providers cannot identify."
+category: "Metadata"
+owner: "rakeshv0498"
+artifacts:
+  - "Jellyfin.Plugin.MetadataFetcher.dll"
+changelog: "Initial release."

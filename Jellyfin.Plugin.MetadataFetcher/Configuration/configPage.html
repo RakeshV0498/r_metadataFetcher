@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Metadata Fetcher</title>
+</head>
+<body>
+<div id="MetadataFetcherConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-input,emby-button,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <h2>Metadata Fetcher</h2>
+            <form id="MetadataFetcherConfigForm">
+                <div class="inputContainer">
+                    <input is="emby-input" type="password" id="TmdbApiKey" label="TMDb API key or read access token" />
+                    <div class="fieldDescription">Leave empty to skip TMDb.</div>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="password" id="OmdbApiKey" label="OMDb API key" />
+                    <div class="fieldDescription">Leave empty to skip OMDb.</div>
+                </div>
+                <div class="checkboxContainer">
+                    <label>
+                        <input is="emby-checkbox" type="checkbox" id="EnableWikidata" />
+                        <span>Use Wikidata and Wikipedia (no key needed)</span>
+                    </label>
+                </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="SearchLanguages" label="Title languages" />
+                    <div class="fieldDescription">Comma separated codes, for example: en,hi,kn,ta,te,ml</div>
+                </div>
+                <button is="emby-button" type="submit" class="raised button-submit block">
+                    <span>Save</span>
+                </button>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '7c1f4d2a-93be-4a58-b0c6-2f8d5e417a9b';
+            var page = document.querySelector('#MetadataFetcherConfigPage');
+            var textFields = ['TmdbApiKey', 'OmdbApiKey', 'SearchLanguages'];
+
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    textFields.forEach(function (name) {
+                        page.querySelector('#' + name).value = config[name] || '';
+                    });
+                    page.querySelector('#EnableWikidata').checked = config.EnableWikidata;
+                    Dashboard.hideLoadingMsg();
+                });
+            });
+
+            page.querySelector('#MetadataFetcherConfigForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    textFields.forEach(function (name) {
+                        config[name] = page.querySelector('#' + name).value.trim();
+                    });
+                    config.EnableWikidata = page.querySelector('#EnableWikidata').checked;
+                    ApiClient.updatePluginConfiguration(pluginId, config)
+                        .then(Dashboard.processPluginConfigurationUpdateResult);
+                });
+                return false;
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

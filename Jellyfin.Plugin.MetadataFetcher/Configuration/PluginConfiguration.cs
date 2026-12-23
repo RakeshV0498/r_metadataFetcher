@@ -1,0 +1,18 @@
+using MediaBrowser.Model.Plugins;
+
+namespace Jellyfin.Plugin.MetadataFetcher.Configuration;
+
+/// <summary>User settings.</summary>
+public class PluginConfiguration : BasePluginConfiguration
+{
+    /// <summary>TMDb v3 API key or v4 read access token. Empty disables TMDb.</summary>
+    public string TmdbApiKey { get; set; } = string.Empty;
+
+    /// <summary>OMDb API key. Empty disables OMDb.</summary>
+    public string OmdbApiKey { get; set; } = string.Empty;
+
+    public bool EnableWikidata { get; set; } = true;
+
+    /// <summary>Comma separated language codes whose Wikidata titles are matched against file names.</summary>
+    public string SearchLanguages { get; set; } = "en,hi,kn,ta,te,ml";
+}
