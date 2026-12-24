@@ -3,7 +3,25 @@ using System.Text.RegularExpressions;
 namespace Jellyfin.Plugin.MetadataFetcher.Parsing;
 
 /// <summary>Possible titles (best first) and release year read from a name.</summary>
-public sealed record TitleQuery(IReadOnlyList<string> Titles, int? Year);
+public sealed record TitleQuery(IReadOnlyList<string> Titles, int? Year)
+{
+    /// <summary>
+    /// Shorter search strings, for when a search finds nothing because one word is spelled differently
+    /// (common with transliterated titles). Hits must still be scored against the full titles.
+    /// </summary>
+    public IEnumerable<string> ShortenedTitles()
+    {
+        // Without a year to narrow the results, a single word matches far too much.
+        var words = Year is null || Titles.Count == 0 ? [] : Titles[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length < 2)
+        {
+            return [];
+        }
+
+        var prefixes = Enumerable.Range(1, words.Length - 1).Reverse().Select(n => string.Join(' ', words.Take(n)));
+        return prefixes.Take(2).Append(words[0]).Append(words[^1]).Where(w => w.Length >= 3).Distinct(StringComparer.OrdinalIgnoreCase);
+    }
+}
 
 /// <summary>Turns release style file names into searchable titles.</summary>
 public static partial class TitleCleaner

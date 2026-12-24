@@ -39,6 +39,21 @@ public class TmdbSource(ApiClient api, Func<PluginConfiguration> configuration) 
             }
         }
 
+        foreach (var title in query.ShortenedTitles())
+        {
+            var path = "search/movie?include_adult=false&query=" + Uri.EscapeDataString(title) + Language(language)
+                + "&year=" + query.Year?.ToString(CultureInfo.InvariantCulture);
+            foreach (var candidate in await SearchPageAsync(path, cancellationToken).ConfigureAwait(false))
+            {
+                found.TryAdd(candidate.Id, candidate);
+            }
+
+            if (MatchScorer.PickBest(query, found.Values) is not null)
+            {
+                return found.Values.ToList();
+            }
+        }
+
         // TMDb also matches on alternative titles but does not return them, so fetch them for the top hits.
         foreach (var candidate in found.Values.Take(3).ToList())
         {

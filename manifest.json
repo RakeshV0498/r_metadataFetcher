@@ -8,6 +8,14 @@
     "category": "Metadata",
     "versions": [
       {
+        "version": "1.1.1.0",
+        "changelog": "Find titles that are spelled differently on TMDb.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/RakeshV0498/r_metadataFetcher/main/releases/metadata-fetcher_1.1.1.0.zip",
+        "checksum": "286b38f6859e3d9ec9371caa06ca11e1",
+        "timestamp": "2026-12-24T00:18:12Z"
+      },
+      {
         "version": "1.1.0.0",
         "changelog": "Match films against the server's TMDb plugin; add fanart.tv banners, logos and thumbs.",
         "targetAbi": "10.11.0.0",

@@ -161,6 +161,20 @@ public class SourceTests
     }
 
     [Fact]
+    public async Task ServerTmdb_FindsDifferentlySpelledTitle()
+    {
+        // As TMDb does: nothing for a misspelled word, hits for the word that is right.
+        var finder = ServerFinder(
+            new FakeServerTmdb(info => info.GetProviderId(MetadataProvider.Tmdb) == "2" ? [Hit("2", "Mounam Pesiyadhe", 2002)] : info.Name == "Mounam" ? [Hit("1", "Mounamelanoye", 2002), Hit("2", "Mounam Pesiyadhe", 2002)] : []),
+            _ => throw new HttpRequestException("not needed"));
+        var info = new MovieInfo { Name = "Mounam Pesiyadhae (2002) Tamil Remastered HQ HDRip - 1080p - HEVC" };
+
+        var details = await finder.FindAsync(info, CancellationToken.None);
+
+        Assert.Equal("2", details?.Match.TmdbId);
+    }
+
+    [Fact]
     public async Task ServerTmdb_ReplacesOtherTitleThroughImdbId()
     {
         var finder = ServerFinder(

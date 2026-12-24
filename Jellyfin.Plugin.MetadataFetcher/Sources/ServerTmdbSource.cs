@@ -58,6 +58,19 @@ public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> config
 
             if (MatchScorer.PickBest(query, found.Values) is not null)
             {
+                return found.Values.ToList();
+            }
+        }
+
+        foreach (var title in query.ShortenedTitles())
+        {
+            foreach (var candidate in await QueryAsync(new MovieInfo { Name = title, Year = query.Year, MetadataLanguage = language }, cancellationToken).ConfigureAwait(false))
+            {
+                found.TryAdd(candidate.Id, candidate);
+            }
+
+            if (MatchScorer.PickBest(query, found.Values) is not null)
+            {
                 break;
             }
         }
@@ -105,5 +118,5 @@ public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> config
 
     private async Task<List<Candidate>> QueryAsync(MovieInfo info, CancellationToken cancellationToken) =>
         (await tmdb.SearchAsync(info, cancellationToken).ConfigureAwait(false))
-            .Take(10).Select(ToCandidate).OfType<Candidate>().ToList();
+            .Take(20).Select(ToCandidate).OfType<Candidate>().ToList();
 }
