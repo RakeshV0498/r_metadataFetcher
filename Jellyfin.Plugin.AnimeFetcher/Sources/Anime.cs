@@ -102,8 +102,10 @@ public sealed partial record Anime(int Id)
             }
         }
 
+        // Sequels usually repeat the first season's episode list, so only a first entry's list is used.
         var titles = new Dictionary<int, string>();
-        foreach (var episode in media.Items("streamingEpisodes"))
+        var prequel = Related(media, "PREQUEL");
+        foreach (var episode in prequel is null ? media.Items("streamingEpisodes") : [])
         {
             var match = EpisodeTitleRegex().Match(episode.Str("title") ?? string.Empty);
             if (match.Success && int.TryParse(match.Groups["n"].Value, out var number))
@@ -133,7 +135,7 @@ public sealed partial record Anime(int Id)
             People = people,
             EpisodeTitles = titles,
             Sequel = Related(media, "SEQUEL"),
-            Prequel = Related(media, "PREQUEL")
+            Prequel = prequel
         };
     }
 

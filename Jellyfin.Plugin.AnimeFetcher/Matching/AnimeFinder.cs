@@ -33,8 +33,9 @@ public class AnimeFinder(AniListClient client, Func<PluginConfiguration> configu
     {
         var hits = await SearchAsync(query, film, true, cancellationToken).ConfigureAwait(false);
         var language = configuration().TitleLanguage;
-        var candidates = hits.Select(h => h.ToCandidate(language)).ToList();
-        var best = MatchScorer.PickBest(query, candidates);
+        // Promotional shorts often carry a film's title, so films are considered on their own first.
+        var best = (film ? MatchScorer.PickBest(query, hits.Where(h => h.Format == "MOVIE").Select(h => h.ToCandidate(language))) : null)
+            ?? MatchScorer.PickBest(query, hits.Select(h => h.ToCandidate(language)));
         if (best is null)
         {
             logger.LogInformation("No confident AniList match for {Titles} ({Year})", string.Join(" / ", query.Titles.Take(3)), query.Year);

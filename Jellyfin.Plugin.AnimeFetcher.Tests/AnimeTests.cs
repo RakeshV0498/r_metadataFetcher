@@ -81,6 +81,32 @@ public class AnimeTests
         Assert.Equal("That Day", anime.EpisodeTitles[2]);
     }
 
+    [Fact]
+    public async Task Finder_PrefersTheFilmOverASameNamedShort()
+    {
+        const string Response = """
+            {"data":{"Page":{"media":[
+              {"id":1,"format":"SPECIAL","title":{"romaji":"Advert"},"synonyms":["Your Name."],"startDate":{"year":2016}},
+              {"id":2,"format":"MOVIE","title":{"romaji":"Kimi no Na wa.","english":"Your Name."},"startDate":{"year":2016}}]}}}
+            """;
+        using var client = new AniListClient(new FakeFactory(Response)) { Interval = TimeSpan.Zero };
+        var finder = new AnimeFinder(client, () => new PluginConfiguration(), NullLogger<AnimeFinder>.Instance);
+
+        var anime = await finder.FindAsync(AnimeFinder.BuildQuery("Your Name", null, 2016), true, CancellationToken.None);
+
+        Assert.Equal(2, anime?.Id);
+    }
+
+    [Theory]
+    [InlineData("", "Ep title")]
+    [InlineData(""","relations":{"edges":[{"relationType":"PREQUEL","node":{"id":9,"type":"ANIME","format":"TV"}}]}""", null)]
+    public void EpisodeTitles_AreTrustedOnlyForAFirstEntry(string relations, string? expected)
+    {
+        using var json = System.Text.Json.JsonDocument.Parse("""{"id":1,"streamingEpisodes":[{"title":"Episode 1 - Ep title"}]""" + relations + "}");
+
+        Assert.Equal(expected, Anime.From(json.RootElement)?.EpisodeTitles.GetValueOrDefault(1));
+    }
+
     private sealed class FakeFactory(string response) : HttpMessageHandler, IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(this, false);
