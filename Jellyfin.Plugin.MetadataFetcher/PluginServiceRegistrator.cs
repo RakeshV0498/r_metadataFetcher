@@ -24,7 +24,9 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<IMovieSource, ServerTmdbSource>();
         serviceCollection.AddSingleton<IMovieSource, TmdbSource>();
         serviceCollection.AddSingleton<IMovieSource, OmdbSource>();
-        serviceCollection.AddSingleton<IMovieSource, WikidataSource>();
+        serviceCollection.AddSingleton<WikidataSource>();
+        serviceCollection.AddSingleton<IMovieSource>(provider => provider.GetRequiredService<WikidataSource>());
+        serviceCollection.AddSingleton<ILanguageLookup>(provider => provider.GetRequiredService<WikidataSource>());
         serviceCollection.AddSingleton<MovieFinder>();
     }
 }

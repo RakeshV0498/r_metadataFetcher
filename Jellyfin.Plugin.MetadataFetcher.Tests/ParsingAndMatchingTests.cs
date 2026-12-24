@@ -25,6 +25,51 @@ public class ParsingAndMatchingTests
         Assert.Equal(year, query.Year);
     }
 
+    [Theory]
+    [InlineData("www.1TamilMV.cz - Leo (2023) Tamil HQ HDRip.mkv", "Leo")]
+    [InlineData("TamilRockers.ws - Kaithi 2019.mkv", "Kaithi")]
+    [InlineData("1TamilBlasters - Jailer (2023).mkv", "Jailer")]
+    [InlineData("Moviesda.vip_Asuran_2019.mp4", "Asuran")]
+    [InlineData("Isaimini.co - Maanagaram (2017).mkv", "Maanagaram")]
+    [InlineData("@TamilMovies - Karnan (2021).mkv", "Karnan")]
+    [InlineData("[www.site.com] Soodhu Kavvum 2013.mkv", "Soodhu Kavvum")]
+    [InlineData("SomeSite.in - Pizza (2012).mkv", "Pizza")]
+    [InlineData("Catch.Me.If.You.Can.2002.mkv", "Catch Me If You Can")]
+    [InlineData("Made.in.China.2019.mkv", "Made in China")]
+    public void Parse_IgnoresDownloadSites(string name, string title) =>
+        Assert.Equal(title, TitleCleaner.Parse(name).Titles[0]);
+
+    [Theory]
+    [InlineData("Lucia Kannada 720p.mkv", "kn")]
+    [InlineData("Ghilli_[2004]_Tamil_1080p.mp4", "ta")]
+    [InlineData("Hindi Medium (2017).mkv", null)]
+    [InlineData("Leo (2023) Tamil + Telugu + Hindi.mkv", null)]
+    public void Parse_ReadsStatedLanguage(string name, string? language) =>
+        Assert.Equal(language, TitleCleaner.Parse(name).Language);
+
+    [Theory]
+    [InlineData("Vazhakku", "Vaalakku")]
+    [InlineData("Thamirabharani", "Thaamirabharani")]
+    [InlineData("Pudhu Pettai", "Pudu Petai")]
+    public void Score_TreatsSameSoundingSpellingsAsClose(string file, string found) =>
+        Assert.True(MatchScorer.Score(new TitleQuery([file], 2000), new Candidate("x", "1", found) { Year = 2000 }) >= 0.9);
+
+    [Fact]
+    public void PickBest_UsesLanguageOnlyToBreakTies()
+    {
+        Candidate[] remakes =
+        [
+            new("x", "1", "Ghajini") { Year = 2005, Language = "ta" },
+            new("x", "2", "Ghajini") { Year = 2005, Language = "hi" }
+        ];
+        var query = new TitleQuery(["Ghajini"], 2005);
+
+        Assert.Null(MatchScorer.PickBest(query, remakes));
+        Assert.Equal("1", MatchScorer.PickBest(query with { Language = "ta" }, remakes)?.Id);
+        // A dubbed copy of the only film found is still that film.
+        Assert.Equal("2", MatchScorer.PickBest(query with { Language = "ta" }, remakes.Skip(1))?.Id);
+    }
+
     [Fact]
     public void Parse_OffersAlternateTitles()
     {

@@ -56,8 +56,28 @@ public static class MatchScorer
             return null;
         }
 
-        var ambiguous = ranked.Skip(1).Any(x => x.Candidate.Id != best.Id && score - x.Score < 0.01);
-        return ambiguous ? null : best;
+        var tied = Tied(query, ranked.Select(x => x.Candidate));
+        if (tied.Count == 1)
+        {
+            return best;
+        }
+
+        // Several films fit: the language named in the file may single one out.
+        var spoken = tied.Where(c => query.Language is not null && c.Language == query.Language).ToList();
+        return spoken.Count == 1 ? spoken[0] : null;
+    }
+
+    /// <summary>The candidates that fit as well as the best one does.</summary>
+    public static IReadOnlyList<Candidate> Tied(TitleQuery query, IEnumerable<Candidate> candidates)
+    {
+        var ranked = candidates.DistinctBy(c => c.Id).Select(c => (Candidate: c, Score: Score(query, c))).ToList();
+        if (ranked.Count == 0)
+        {
+            return [];
+        }
+
+        var top = ranked.Max(x => x.Score);
+        return ranked.Where(x => top - x.Score < 0.01).OrderByDescending(x => x.Score).Select(x => x.Candidate).ToList();
     }
 
     internal static string Normalize(string value)
@@ -107,7 +127,30 @@ public static class MatchScorer
             return 0;
         }
 
-        return 1d - ((double)Distance(a, b) / Math.Max(a.Length, b.Length));
+        var letters = 1d - ((double)Distance(a, b) / Math.Max(a.Length, b.Length));
+
+        // Spellings that sound the same count as nearly identical, but below an exact match.
+        return a.Length >= 4 && Sound(a) == Sound(b) ? Math.Max(letters, 0.95) : letters;
+    }
+
+    // Folds the choices made when Indian languages are written in Latin letters.
+    private static string Sound(string value)
+    {
+        foreach (var (from, to) in new[] { ("zh", "l"), ("th", "t"), ("dh", "d"), ("bh", "b"), ("kh", "k"), ("gh", "g"), ("sh", "s"), ("ee", "i"), ("oo", "u"), ("ae", "e"), ("w", "v") })
+        {
+            value = value.Replace(from, to, StringComparison.Ordinal);
+        }
+
+        var builder = new StringBuilder(value.Length);
+        foreach (var c in value)
+        {
+            if (builder.Length == 0 || builder[^1] != c || char.IsDigit(c))
+            {
+                builder.Append(c);
+            }
+        }
+
+        return builder.ToString();
     }
 
     private static string Numbers(string value) =>

@@ -140,6 +140,7 @@ public class TmdbSource(ApiClient api, Func<PluginConfiguration> configuration) 
         return new Candidate("tmdb", id, title)
         {
             OriginalTitle = movie.Str("original_title"),
+            Language = movie.Str("original_language"),
             Year = Date(movie.Str("release_date"))?.Year,
             Overview = movie.Str("overview"),
             PosterUrl = poster is null ? null : Images + "original" + poster,

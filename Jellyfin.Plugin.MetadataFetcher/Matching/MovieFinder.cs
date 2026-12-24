@@ -29,7 +29,9 @@ public class MovieFinder(IEnumerable<IMovieSource> sources, ILogger<MovieFinder>
             }
         }
 
-        return new TitleQuery(titles.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), year);
+        var language = fromName.Language
+            ?? (string.IsNullOrEmpty(info.Path) ? null : TitleCleaner.Parse(Path.GetFileName(info.Path)).Language);
+        return new TitleQuery(titles.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), year) { Language = language };
     }
 
     /// <summary>Automatic identification: by known id first, then by a confident title match.</summary>

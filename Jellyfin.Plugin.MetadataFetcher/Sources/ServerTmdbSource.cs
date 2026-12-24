@@ -32,7 +32,7 @@ public class ServerTmdb(IProviderManager providerManager) : IServerTmdb
 /// Identifies films against the server's TMDb plugin, so titles and ids agree with it and it can
 /// supply the details. Needs no API key.
 /// </summary>
-public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> configuration) : IMovieSource
+public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> configuration, ILanguageLookup? languages = null) : IMovieSource
 {
     public const string SourceName = "server-tmdb";
 
@@ -62,6 +62,12 @@ public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> config
             }
         }
 
+        await AddLanguagesAsync(query, found, language, cancellationToken).ConfigureAwait(false);
+        if (MatchScorer.PickBest(query, found.Values) is not null)
+        {
+            return found.Values.ToList();
+        }
+
         foreach (var title in query.RespelledTitles().Concat(query.ShortenedTitles()))
         {
             foreach (var candidate in await QueryAsync(new MovieInfo { Name = title, Year = query.Year, MetadataLanguage = language }, cancellationToken).ConfigureAwait(false))
@@ -69,6 +75,7 @@ public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> config
                 found.TryAdd(candidate.Id, candidate);
             }
 
+            await AddLanguagesAsync(query, found, language, cancellationToken).ConfigureAwait(false);
             if (MatchScorer.PickBest(query, found.Values) is not null)
             {
                 break;
@@ -114,6 +121,27 @@ public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> config
             ImdbId = result.GetProviderId(MetadataProvider.Imdb),
             TmdbId = id.ToString(CultureInfo.InvariantCulture)
         };
+    }
+
+    // Jellyfin's search results carry no language, so it is looked up for films that tie.
+    private async Task AddLanguagesAsync(TitleQuery query, Dictionary<string, Candidate> found, string? language, CancellationToken cancellationToken)
+    {
+        var tied = MatchScorer.Tied(query, found.Values);
+        if (languages is null || query.Language is null || tied.Count < 2)
+        {
+            return;
+        }
+
+        foreach (var candidate in tied.Take(4).Where(c => c.Language is null))
+        {
+            var imdb = candidate.ImdbId
+                ?? (await GetDetailsAsync(candidate.Id, language, cancellationToken).ConfigureAwait(false))?.Match.ImdbId;
+            if (imdb is not null)
+            {
+                var spoken = await languages.LanguageOfAsync(imdb, cancellationToken).ConfigureAwait(false);
+                found[candidate.Id] = candidate with { ImdbId = imdb, Language = spoken };
+            }
+        }
     }
 
     private async Task<List<Candidate>> QueryAsync(MovieInfo info, CancellationToken cancellationToken) =>

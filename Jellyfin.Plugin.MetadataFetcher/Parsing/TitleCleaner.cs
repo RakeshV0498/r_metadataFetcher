@@ -6,7 +6,13 @@ namespace Jellyfin.Plugin.MetadataFetcher.Parsing;
 public sealed record TitleQuery(IReadOnlyList<string> Titles, int? Year)
 {
     /// <summary>
-    /// The same title with long vowels written the other way, e.g. "Thamirabharani" as "Thaamirabharani".
+    /// Gets the language the file name states, as a two letter code. Only a hint between equal matches:
+    /// a dubbed copy states the dubbed language.
+    /// </summary>
+    public string? Language { get; init; }
+
+    /// <summary>
+    /// The title written with other common transliterations, e.g. "Thamirabharani" as "Thaamirabharani".
     /// </summary>
     public IEnumerable<string> RespelledTitles()
     {
@@ -30,7 +36,17 @@ public sealed record TitleQuery(IReadOnlyList<string> Titles, int? Year)
             .Take(4)
             .Select(i => title.Insert(i + 1, "a"));
 
-        return lengthened.Prepend(shortened).Where(t => !t.Equals(title, StringComparison.OrdinalIgnoreCase));
+        var swapped = new[]
+        {
+            ("th", "t"), ("t(?!h)", "th"), ("dh", "d"), ("d(?!h)", "dh"), ("zh", "l"), ("l", "zh"),
+            ("ee", "i"), ("i", "ee"), ("oo", "u"), ("u", "oo"), ("w", "v"), ("v", "w")
+        }.Select(x => Regex.Replace(title, x.Item1, x.Item2, RegexOptions.IgnoreCase));
+
+        // Capped, because each spelling is another search.
+        return lengthened.Prepend(shortened).Concat(swapped)
+            .Where(t => !t.Equals(title, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(14);
     }
 
     /// <summary>
@@ -66,9 +82,11 @@ public static partial class TitleCleaner
             text = text[..^extension.Length];
         }
 
-        text = SiteRegex().Replace(text, " ");
-        text = LeadingTagRegex().Replace(text, string.Empty);
+        // Underscores first, so that a site name next to one is seen as a word.
         text = text.Replace('_', ' ');
+        text = SiteRegex().Replace(text, " ");
+        text = text.Trim(' ', '-', '.');
+        text = LeadingTagRegex().Replace(text, string.Empty);
         // Dots separate words only in names that have no spaces; otherwise keep "Mr. X".
         text = text.Trim().Contains(' ') ? MultiDotRegex().Replace(text, " ") : text.Replace('.', ' ');
         text = text.Trim(' ', '-', '.');
@@ -81,6 +99,8 @@ public static partial class TitleCleaner
             year ??= int.Parse(yearMatch.Groups["year"].Value, System.Globalization.CultureInfo.InvariantCulture);
             text = text[..yearMatch.Index];
         }
+
+        var cleaned = SpaceRegex().Replace(SiteRegex().Replace(name?.Replace('_', ' ') ?? string.Empty, " "), " ");
 
         var tag = ReleaseTagRegex().Matches(text).FirstOrDefault(m => m.Index > 0);
         if (tag is not null)
@@ -116,7 +136,17 @@ public static partial class TitleCleaner
             }
         }
 
-        return new TitleQuery(titles, year);
+        // A language word that is part of the title ("Hindi Medium") says nothing about the file.
+        var stated = LanguageWordRegex().Matches(cleaned)
+            .Select(x => x.Value.ToLowerInvariant())
+            .Where(word => titles.Count == 0 || !titles[0].Contains(word, StringComparison.OrdinalIgnoreCase))
+            .Distinct()
+            .ToList();
+
+        return new TitleQuery(titles, year)
+        {
+            Language = stated.Count == 1 ? LanguageCodes.GetValueOrDefault(stated[0]) : null
+        };
     }
 
     private static void Add(List<string> titles, string title)
@@ -133,8 +163,26 @@ public static partial class TitleCleaner
     private const string Languages =
         "hindi|kannada|tamil|telugu|malayalam|bengali|marathi|punjabi|gujarati|english|korean|japanese|chinese|multi|dual audio";
 
-    [GeneratedRegex(@"\bwww\.[a-z0-9-]+(\.[a-z]{2,10})+|\b[a-z0-9-]+\.(com|net|org|info)\b", RegexOptions.IgnoreCase)]
+    // Download sites: "www." names, any name with an unmistakable domain ending, a name with a short
+    // ending only when a dash follows ("site.in - "), well known sites, and "@channel" handles.
+    [GeneratedRegex(
+        @"\bwww\.[a-z0-9-]+(\.[a-z]{2,10})+"
+        + @"|\b[a-z0-9-]+\.(com|net|org|info|xyz|vip|ws|cz)\b"
+        + @"|^\s*[a-z0-9-]+\.(co|in|me|to|cc|pw|top|fun|buzz|life|mx|app|run|tv|pro|li)\s*-\s"
+        + @"|\b\d*(tamilmv|tamilblasters|tamilrockers|isaimini|isaidub|moviesda|tamilyogi|tamilgun|movierulz|kuttymovies|jiorockers|filmyzilla|vegamovies)(\.(com|net|org|info|xyz|vip|ws|cz|co|in|me|to|cc|pw))*\b"
+        + @"|@\w+",
+        RegexOptions.IgnoreCase)]
     private static partial Regex SiteRegex();
+
+    private static readonly Dictionary<string, string> LanguageCodes = new(StringComparer.Ordinal)
+    {
+        ["tamil"] = "ta", ["telugu"] = "te", ["kannada"] = "kn", ["malayalam"] = "ml", ["hindi"] = "hi",
+        ["english"] = "en", ["bengali"] = "bn", ["marathi"] = "mr", ["punjabi"] = "pa", ["gujarati"] = "gu",
+        ["korean"] = "ko", ["japanese"] = "ja", ["chinese"] = "zh"
+    };
+
+    [GeneratedRegex(@"(?<![\p{L}])(tamil|telugu|kannada|malayalam|hindi|english|bengali|marathi|punjabi|gujarati|korean|japanese|chinese)(?![\p{L}])", RegexOptions.IgnoreCase)]
+    private static partial Regex LanguageWordRegex();
 
     [GeneratedRegex(@"^\s*(\[[^\]]*\]|\{[^}]*\})[\s\-_.]*(?=\S)")]
     private static partial Regex LeadingTagRegex();

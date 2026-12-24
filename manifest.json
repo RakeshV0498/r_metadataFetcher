@@ -8,6 +8,14 @@
     "category": "Metadata",
     "versions": [
       {
+        "version": "1.2.0.0",
+        "changelog": "Ignore download site names, try more spellings, and use the stated language to choose between equal matches.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/RakeshV0498/r_metadataFetcher/main/releases/metadata-fetcher_1.2.0.0.zip",
+        "checksum": "e01c3630f78247c5112323f81df94a8a",
+        "timestamp": "2026-12-24T00:55:55Z"
+      },
+      {
         "version": "1.1.2.0",
         "changelog": "Find titles spelled with different long vowels.",
         "targetAbi": "10.11.0.0",

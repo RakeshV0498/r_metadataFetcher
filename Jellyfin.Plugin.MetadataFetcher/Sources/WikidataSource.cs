@@ -9,13 +9,20 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.MetadataFetcher.Sources;
 
 /// <summary>Facts from Wikidata, plot summary and poster from Wikipedia.</summary>
-public partial class WikidataSource(ApiClient api, Func<PluginConfiguration> configuration, ILogger<WikidataSource> logger) : IMovieSource
+public partial class WikidataSource(ApiClient api, Func<PluginConfiguration> configuration, ILogger<WikidataSource> logger) : IMovieSource, ILanguageLookup
 {
     private const string Api = "https://www.wikidata.org/w/api.php?format=json&";
 
     // Film, animated film, animated feature, short, documentary, television film, silent film, 3D film.
     private static readonly string[] FilmTypes =
         ["Q11424", "Q202866", "Q29168811", "Q24862", "Q93204", "Q506240", "Q226730", "Q229390"];
+
+    private static readonly Dictionary<string, string> LanguageItems = new(StringComparer.Ordinal)
+    {
+        ["Q5885"] = "ta", ["Q8097"] = "te", ["Q33673"] = "kn", ["Q36236"] = "ml", ["Q1568"] = "hi",
+        ["Q1860"] = "en", ["Q9610"] = "bn", ["Q1571"] = "mr", ["Q58635"] = "pa", ["Q5137"] = "gu",
+        ["Q9176"] = "ko", ["Q5287"] = "ja", ["Q7850"] = "zh"
+    };
 
     public string Name => "wikidata";
 
@@ -51,6 +58,28 @@ public partial class WikidataSource(ApiClient api, Func<PluginConfiguration> con
         }
 
         return found.Values.ToList();
+    }
+
+    public async Task<string?> LanguageOfAsync(string imdbId, CancellationToken cancellationToken)
+    {
+        if (!IsEnabled)
+        {
+            return null;
+        }
+
+        var json = await api.GetJsonAsync(
+            Api + "action=query&list=search&srlimit=1&srsearch=" + Uri.EscapeDataString("haswbstatement:P345=" + imdbId),
+            cancellationToken).ConfigureAwait(false);
+        var ids = json.Get("query")?.Items("search").Select(r => r.Str("title")).OfType<string>().ToList() ?? [];
+        var entities = await EntitiesAsync(ids, "claims", ["en"], cancellationToken).ConfigureAwait(false);
+        return entities.Select(LanguageOf).FirstOrDefault(code => code is not null);
+    }
+
+    // A film made in several languages has none that decides between remakes.
+    private static string? LanguageOf(JsonElement entity)
+    {
+        var languages = EntityIds(entity, "P364").Distinct().ToList();
+        return languages.Count == 1 ? LanguageItems.GetValueOrDefault(languages[0]) : null;
     }
 
     public async Task<MovieDetails?> GetDetailsAsync(string id, string? language, CancellationToken cancellationToken)
@@ -157,6 +186,7 @@ public partial class WikidataSource(ApiClient api, Func<PluginConfiguration> con
         return new Candidate("wikidata", id, title)
         {
             OriginalTitle = original,
+            Language = LanguageOf(entity),
             AlternateTitles = names,
             Year = dates.Count > 0 ? dates.Min().Year : null,
             ImdbId = Claims(entity, "P345").Select(c => Value(c)?.GetString()).FirstOrDefault(),

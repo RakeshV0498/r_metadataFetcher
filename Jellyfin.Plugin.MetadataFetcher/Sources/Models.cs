@@ -12,6 +12,9 @@ public sealed record Candidate(string Source, string Id, string Title)
 
     public int? Year { get; init; }
 
+    /// <summary>Gets the film's original language as a two letter code, where the source says.</summary>
+    public string? Language { get; init; }
+
     public string? Overview { get; init; }
 
     public string? PosterUrl { get; init; }
@@ -54,6 +57,12 @@ public sealed record MovieDetails(Candidate Match)
     public IReadOnlyList<Credit> Credits { get; init; } = [];
 
     public string? BackdropUrl { get; init; }
+}
+
+/// <summary>Tells a film's original language.</summary>
+public interface ILanguageLookup
+{
+    Task<string?> LanguageOfAsync(string imdbId, CancellationToken cancellationToken);
 }
 
 /// <summary>A movie metadata source.</summary>
