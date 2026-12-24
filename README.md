@@ -53,6 +53,11 @@ Commit `manifest.json` and the new zip in `releases/`, and get them onto `main`.
    (Banner, Logo, Thumb) are enabled for the library.
 3. Refresh the metadata of films that are missing it, choosing **Search for missing metadata**.
 
+## Find problem movies
+
+**Dashboard > Plugins > Metadata Fetcher > List problem movies** shows films with no TheMovieDb
+match, plot or poster, with a button to copy the list. It works on a phone.
+
 ## Limits
 
 - Wikimedia rate-limits requests. The plugin paces and retries them, so a large first scan

@@ -46,6 +46,18 @@
                     <span>Save</span>
                 </button>
             </form>
+
+            <h2>Problem movies</h2>
+            <p>Lists films with no TheMovieDb match, plot or poster. It only reads your library.
+               Films matched to the wrong title are not detected.</p>
+            <button is="emby-button" type="button" id="ListProblemMovies" class="raised block">
+                <span>List problem movies</span>
+            </button>
+            <div id="ProblemMoviesStatus" class="fieldDescription"></div>
+            <textarea id="ProblemMoviesText" readonly rows="12" style="display:none;width:100%;box-sizing:border-box;"></textarea>
+            <button is="emby-button" type="button" id="CopyProblemMovies" class="raised block" style="display:none;">
+                <span>Copy list</span>
+            </button>
         </div>
     </div>
     <script type="text/javascript">
@@ -79,6 +91,48 @@
                         .then(Dashboard.processPluginConfigurationUpdateResult);
                 });
                 return false;
+            });
+
+            var status = page.querySelector('#ProblemMoviesStatus');
+            var output = page.querySelector('#ProblemMoviesText');
+            var copy = page.querySelector('#CopyProblemMovies');
+
+            page.querySelector('#ListProblemMovies').addEventListener('click', function () {
+                status.textContent = 'Reading your library...';
+                ApiClient.getItems(ApiClient.getCurrentUserId(), {
+                    IncludeItemTypes: 'Movie',
+                    Recursive: true,
+                    Fields: 'Path,Overview,ProviderIds',
+                    SortBy: 'SortName'
+                }).then(function (result) {
+                    var lines = [];
+                    result.Items.forEach(function (item) {
+                        var problems = [];
+                        if (!(item.ProviderIds && item.ProviderIds.Tmdb)) { problems.push('no TMDb match'); }
+                        if (!item.Overview) { problems.push('no plot'); }
+                        if (!(item.ImageTags && item.ImageTags.Primary)) { problems.push('no poster'); }
+                        if (problems.length) {
+                            // The file name only: folder paths are not needed.
+                            var file = (item.Path || item.Name).split(/[\\/]/).pop();
+                            lines.push(file + ' | shown as: ' + item.Name + ' (' + (item.ProductionYear || '?') + ') | ' + problems.join(', '));
+                        }
+                    });
+                    status.textContent = lines.length + ' of ' + result.Items.length + ' movies have a problem.';
+                    output.value = lines.join('\n');
+                    output.style.display = copy.style.display = lines.length ? '' : 'none';
+                }).catch(function () {
+                    status.textContent = 'Could not read the library.';
+                });
+            });
+
+            copy.addEventListener('click', function () {
+                // The clipboard API needs https, which home servers often lack.
+                output.focus();
+                output.select();
+                output.setSelectionRange(0, output.value.length);
+                status.textContent = document.execCommand('copy')
+                    ? 'Copied.'
+                    : 'Could not copy. Press and hold the list to select and copy it.';
             });
         })();
     </script>

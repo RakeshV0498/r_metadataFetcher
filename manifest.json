@@ -8,6 +8,14 @@
     "category": "Metadata",
     "versions": [
       {
+        "version": "1.3.0.0",
+        "changelog": "Add a list of problem movies to the settings page.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/RakeshV0498/r_metadataFetcher/main/releases/metadata-fetcher_1.3.0.0.zip",
+        "checksum": "befbe3af69495c755883f2accc1c2611",
+        "timestamp": "2026-12-24T03:04:51Z"
+      },
+      {
         "version": "1.2.0.0",
         "changelog": "Ignore download site names, try more spellings, and use the stated language to choose between equal matches.",
         "targetAbi": "10.11.0.0",
