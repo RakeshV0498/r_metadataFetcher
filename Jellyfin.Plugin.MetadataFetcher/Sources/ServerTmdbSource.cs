@@ -62,7 +62,7 @@ public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> config
             }
         }
 
-        foreach (var title in query.ShortenedTitles())
+        foreach (var title in query.RespelledTitles().Concat(query.ShortenedTitles()))
         {
             foreach (var candidate in await QueryAsync(new MovieInfo { Name = title, Year = query.Year, MetadataLanguage = language }, cancellationToken).ConfigureAwait(false))
             {

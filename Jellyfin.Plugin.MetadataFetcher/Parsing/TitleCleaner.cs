@@ -6,6 +6,34 @@ namespace Jellyfin.Plugin.MetadataFetcher.Parsing;
 public sealed record TitleQuery(IReadOnlyList<string> Titles, int? Year)
 {
     /// <summary>
+    /// The same title with long vowels written the other way, e.g. "Thamirabharani" as "Thaamirabharani".
+    /// </summary>
+    public IEnumerable<string> RespelledTitles()
+    {
+        if (Year is null || Titles.Count == 0)
+        {
+            return [];
+        }
+
+        var title = Titles[0];
+        var shortened = title;
+        foreach (var (from, to) in new[] { ("aa", "a"), ("ee", "e"), ("oo", "o"), ("ae", "e") })
+        {
+            shortened = shortened.Replace(from, to, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // One "a" lengthened at a time, starting from the front.
+        var lengthened = Enumerable.Range(0, title.Length)
+            .Where(i => title[i] is 'a' or 'A'
+                && (i == 0 || title[i - 1] is not ('a' or 'A'))
+                && (i == title.Length - 1 || title[i + 1] is not ('a' or 'A')))
+            .Take(4)
+            .Select(i => title.Insert(i + 1, "a"));
+
+        return lengthened.Prepend(shortened).Where(t => !t.Equals(title, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
     /// Shorter search strings, for when a search finds nothing because one word is spelled differently
     /// (common with transliterated titles). Hits must still be scored against the full titles.
     /// </summary>

@@ -39,7 +39,7 @@ public class TmdbSource(ApiClient api, Func<PluginConfiguration> configuration) 
             }
         }
 
-        foreach (var title in query.ShortenedTitles())
+        foreach (var title in query.RespelledTitles().Concat(query.ShortenedTitles()))
         {
             var path = "search/movie?include_adult=false&query=" + Uri.EscapeDataString(title) + Language(language)
                 + "&year=" + query.Year?.ToString(CultureInfo.InvariantCulture);

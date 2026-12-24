@@ -175,6 +175,21 @@ public class SourceTests
     }
 
     [Fact]
+    public async Task ServerTmdb_FindsOneWordTitleWithLongVowel()
+    {
+        var finder = ServerFinder(
+            new FakeServerTmdb(info => info.GetProviderId(MetadataProvider.Tmdb) == "3" || info.Name == "Thaamirabharani"
+                ? [Hit("3", "Thaamirabharani", 2007)]
+                : []),
+            _ => throw new HttpRequestException("not needed"));
+        var info = new MovieInfo { Name = "Thamirabharani_[2007]_Tamil_1080p_HD_AVC_3_6GB_HD_720" };
+
+        var details = await finder.FindAsync(info, CancellationToken.None);
+
+        Assert.Equal("3", details?.Match.TmdbId);
+    }
+
+    [Fact]
     public async Task ServerTmdb_ReplacesOtherTitleThroughImdbId()
     {
         var finder = ServerFinder(
