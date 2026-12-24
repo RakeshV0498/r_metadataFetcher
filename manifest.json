@@ -74,6 +74,14 @@
     "category": "Metadata",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Episode titles, plots, thumbnails and air dates.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/RakeshV0498/r_metadataFetcher/main/releases/anime-fetcher_1.1.0.0.zip",
+        "checksum": "dc80a66b1ec405fd4b301b92b408e75f",
+        "timestamp": "2026-12-24T10:33:32Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "Initial release.",
         "targetAbi": "10.11.0.0",

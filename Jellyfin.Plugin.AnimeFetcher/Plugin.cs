@@ -54,5 +54,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Func<PluginConfiguration>>(() => Plugin.Instance?.Configuration ?? new PluginConfiguration());
         serviceCollection.AddSingleton<AniListClient>();
         serviceCollection.AddSingleton<AnimeFinder>();
+        serviceCollection.AddSingleton<EpisodeGuide>();
     }
 }

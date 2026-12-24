@@ -36,7 +36,7 @@ PLUGINS = [
         "name": "Anime Fetcher",
         "description": "Anime metadata from AniList, for messy file names and odd numbering.",
         "overview": "Anime metadata from AniList",
-        "changelog": "Initial release.",
+        "changelog": "Episode titles, plots, thumbnails and air dates.",
     },
 ]
 

@@ -84,5 +84,7 @@ Install **Anime Fetcher** from the Catalog. Keep anime in its own library, with 
 show, and tick **Anime Fetcher** for Series, Season, Episode (or Movie) metadata and images,
 above the other providers.
 
-AniList has few episode titles and no episode plots. Shows that AniList splits or numbers
+Episode titles, plots, thumbnails and air dates come from [ani.zip](https://api.ani.zip), a free
+community service that may not cover every show. Tick **Anime Fetcher** under **Episode** image
+fetchers too. Shows that AniList splits or numbers
 differently may need **Identify**.

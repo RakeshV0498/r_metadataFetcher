@@ -110,6 +110,39 @@ public class AnimeFinder(AniListClient client, Func<PluginConfiguration> configu
         return SeasonMap.Build(chain);
     }
 
+    /// <summary>
+    /// The seasons of the show with this id. The id may belong to a later season, as when another
+    /// plugin saved it, so the chain is followed back to the start first.
+    /// </summary>
+    public async Task<IReadOnlyList<IReadOnlyList<Anime>>?> ShowAsync(string? seriesId, CancellationToken cancellationToken)
+    {
+        var anime = await GetAsync(seriesId, cancellationToken).ConfigureAwait(false);
+        if (anime is null)
+        {
+            return null;
+        }
+
+        var first = await FirstSeasonAsync(anime, cancellationToken).ConfigureAwait(false);
+        return await SeasonsAsync(first, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Places an episode file in its show. The numbers are read from the file each time.</summary>
+    public async Task<EpisodeSlot?> LocateAsync(string? seriesId, string? path, int? indexNumber, CancellationToken cancellationToken)
+    {
+        var file = AnimeNameParser.Parse(Path.GetFileName(path));
+        var folder = AnimeNameParser.Parse(Path.GetFileName(Path.GetDirectoryName(path)));
+        if ((file.Episode ?? indexNumber) is not int episode
+            || await ShowAsync(seriesId, cancellationToken).ConfigureAwait(false) is not { } seasons)
+        {
+            return null;
+        }
+
+        var slot = SeasonMap.Resolve(seasons, file.Season ?? folder.Season, episode);
+
+        // "Season 2/Show - 30" may count from the first episode of the show rather than of the season.
+        return slot is null && file.Season is null ? SeasonMap.Resolve(seasons, null, episode) : slot;
+    }
+
     private async Task<Anime?> LoadAsync(int id, CancellationToken cancellationToken) =>
         await client.GetAsync(id, cancellationToken).ConfigureAwait(false) is JsonElement media ? Anime.From(media) : null;
 

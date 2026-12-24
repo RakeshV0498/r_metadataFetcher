@@ -1,7 +1,5 @@
 using System.Globalization;
 using Jellyfin.Data.Enums;
-using Jellyfin.Plugin.AnimeFetcher.Matching;
-using Jellyfin.Plugin.AnimeFetcher.Parsing;
 using Jellyfin.Plugin.AnimeFetcher.Sources;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
@@ -151,18 +149,17 @@ public class SeasonProvider(AnimeFinder finder, AniListClient client, Func<Plugi
 
     internal static async Task<Anime?> EntryAsync(AnimeFinder finder, string? seriesId, int? season, CancellationToken cancellationToken)
     {
-        var first = await finder.GetAsync(seriesId, cancellationToken).ConfigureAwait(false);
-        if (first is null || season is not int number || number < 1)
+        if (season is not int number || number < 1
+            || await finder.ShowAsync(seriesId, cancellationToken).ConfigureAwait(false) is not { } seasons)
         {
             return null;
         }
 
-        var seasons = await finder.SeasonsAsync(first, cancellationToken).ConfigureAwait(false);
         return number <= seasons.Count ? seasons[number - 1][0] : null;
     }
 }
 
-public class EpisodeProvider(AnimeFinder finder, AniListClient client, Func<PluginConfiguration> configuration)
+public class EpisodeProvider(AnimeFinder finder, EpisodeGuide guide, AniListClient client, Func<PluginConfiguration> configuration)
     : IRemoteMetadataProvider<Episode, EpisodeInfo>, IHasOrder
 {
     public string Name => Plugin.PluginName;
@@ -171,40 +168,22 @@ public class EpisodeProvider(AnimeFinder finder, AniListClient client, Func<Plug
 
     public async Task<MetadataResult<Episode>> GetMetadata(EpisodeInfo info, CancellationToken cancellationToken)
     {
-        var first = await finder.GetAsync(info.SeriesProviderIds.GetValueOrDefault(Plugin.ProviderKey), cancellationToken).ConfigureAwait(false);
-        if (first is null)
-        {
-            return new MetadataResult<Episode>();
-        }
-
-        // Read the numbers from the file each time, so that a refresh never renumbers twice.
-        var file = AnimeNameParser.Parse(Path.GetFileName(info.Path));
-        var folder = AnimeNameParser.Parse(Path.GetFileName(Path.GetDirectoryName(info.Path)));
-        var number = file.Episode ?? info.IndexNumber;
-        if (number is not int episode)
-        {
-            return new MetadataResult<Episode>();
-        }
-
-        var seasons = await finder.SeasonsAsync(first, cancellationToken).ConfigureAwait(false);
-        var stated = file.Season ?? folder.Season;
-        var slot = SeasonMap.Resolve(seasons, stated, episode);
-
-        // "Season 2/Show - 30" may count from the first episode of the show rather than of the season.
-        if (slot is null && file.Season is null)
-        {
-            slot = SeasonMap.Resolve(seasons, null, episode);
-        }
-
+        var slot = await finder.LocateAsync(info.SeriesProviderIds.GetValueOrDefault(Plugin.ProviderKey), info.Path, info.IndexNumber, cancellationToken).ConfigureAwait(false);
         if (slot is null)
         {
             return new MetadataResult<Episode>();
         }
 
+        var details = await guide.GetAsync(slot.Entry.Id, slot.EpisodeInEntry, cancellationToken).ConfigureAwait(false);
+        var minutes = details?.Minutes ?? slot.Entry.Minutes;
         var item = new Episode
         {
-            Name = slot.Entry.EpisodeTitles.GetValueOrDefault(slot.EpisodeInEntry),
-            RunTimeTicks = slot.Entry.Minutes is int minutes ? TimeSpan.FromMinutes(minutes).Ticks : null
+            Name = details?.Title ?? slot.Entry.EpisodeTitles.GetValueOrDefault(slot.EpisodeInEntry),
+            Overview = details?.Overview,
+            PremiereDate = details?.AirDate,
+            ProductionYear = details?.AirDate?.Year,
+            CommunityRating = details?.Rating,
+            RunTimeTicks = minutes is int length ? TimeSpan.FromMinutes(length).Ticks : null
         };
         if (configuration().FixNumbering)
         {

@@ -107,11 +107,46 @@ public class AnimeTests
         Assert.Equal(expected, Anime.From(json.RootElement)?.EpisodeTitles.GetValueOrDefault(1));
     }
 
-    private sealed class FakeFactory(string response) : HttpMessageHandler, IHttpClientFactory
+    [Fact]
+    public async Task EpisodeGuide_ReadsAnEpisode()
+    {
+        const string Response = """
+            {"episodes":{"1":{"title":{"en":"Beast Titan","ja":"獣の巨人"},"summary":"A wall.\nSource: crunchyroll","airdate":"2017-04-01",
+              "runtime":24,"rating":"7.85","image":"https://artworks.thetvdb.com/x.jpg"}}}
+            """;
+        var guide = new EpisodeGuide(new FakeFactory(Response), () => new PluginConfiguration(), NullLogger<EpisodeGuide>.Instance);
+
+        var episode = await guide.GetAsync(20958, 1, CancellationToken.None);
+
+        Assert.Equal("Beast Titan", episode?.Title);
+        Assert.Equal("A wall.", episode?.Overview);
+        Assert.Equal(new DateTime(2017, 4, 1), episode?.AirDate);
+        Assert.Equal(24, episode?.Minutes);
+        Assert.Null(await guide.GetAsync(20958, 2, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Finder_StartsFromTheFirstSeasonWhateverIdIsSaved()
+    {
+        var factory = new FakeFactory(string.Empty, body => body.Contains("\"id\":2", StringComparison.Ordinal)
+            ? """{"data":{"Media":{"id":2,"format":"TV","episodes":12,"relations":{"edges":[{"relationType":"PREQUEL","node":{"id":1,"type":"ANIME","format":"TV"}}]}}}}"""
+            : """{"data":{"Media":{"id":1,"format":"TV","episodes":25,"relations":{"edges":[{"relationType":"SEQUEL","node":{"id":2,"type":"ANIME","format":"TV"}}]}}}}""");
+        using var client = new AniListClient(factory) { Interval = TimeSpan.Zero };
+        var finder = new AnimeFinder(client, () => new PluginConfiguration(), NullLogger<AnimeFinder>.Instance);
+
+        var slot = await finder.LocateAsync("2", "/anime/Show/Show - 26.mkv", null, CancellationToken.None);
+
+        Assert.Equal((2, 1), (slot?.Season, slot?.Episode));
+    }
+
+    private sealed class FakeFactory(string response, Func<string, string>? byBody = null) : HttpMessageHandler, IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(this, false);
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response, Encoding.UTF8, "application/json") });
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var text = byBody is null ? response : byBody(await request.Content!.ReadAsStringAsync(cancellationToken));
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, "application/json") };
+        }
     }
 }
