@@ -64,5 +64,23 @@
         "timestamp": "2026-12-23T02:59:30Z"
       }
     ]
+  },
+  {
+    "guid": "3b9a7e15-6c2d-4f81-a94e-d07b25c6f143",
+    "name": "Anime Fetcher",
+    "description": "Anime metadata from AniList, for messy file names and odd numbering.",
+    "overview": "Anime metadata from AniList",
+    "owner": "RakeshV0498",
+    "category": "Metadata",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "Initial release.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/RakeshV0498/r_metadataFetcher/main/releases/anime-fetcher_1.0.0.0.zip",
+        "checksum": "1f163e0cb9bc34343cf6d4b78503aa8c",
+        "timestamp": "2026-12-24T08:41:49Z"
+      }
+    ]
   }
 ]

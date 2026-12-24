@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Anime Fetcher</title>
+</head>
+<body>
+<div id="AnimeFetcherConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-input,emby-button,emby-checkbox,emby-select">
+    <div data-role="content">
+        <div class="content-primary">
+            <h2>Anime Fetcher</h2>
+            <form id="AnimeFetcherConfigForm">
+                <div class="selectContainer">
+                    <select is="emby-select" id="TitleLanguage" label="Title language">
+                        <option value="English">English</option>
+                        <option value="Romaji">Romaji</option>
+                        <option value="Native">Japanese</option>
+                    </select>
+                </div>
+                <div class="checkboxContainer">
+                    <label>
+                        <input is="emby-checkbox" type="checkbox" id="FixNumbering" />
+                        <span>Correct season and episode numbers (your files are not renamed)</span>
+                    </label>
+                </div>
+                <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+            </form>
+
+            <h2>Problem anime</h2>
+            <p>Lists shows and films in one library with no AniList match, plot or poster.</p>
+            <div class="selectContainer">
+                <select is="emby-select" id="ProblemLibrary" label="Library"></select>
+            </div>
+            <button is="emby-button" type="button" id="ListProblems" class="raised block"><span>List problem anime</span></button>
+            <div id="ProblemStatus" class="fieldDescription"></div>
+            <textarea id="ProblemText" readonly rows="12" style="display:none;width:100%;box-sizing:border-box;"></textarea>
+            <button is="emby-button" type="button" id="CopyProblems" class="raised block" style="display:none;"><span>Copy list</span></button>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '3b9a7e15-6c2d-4f81-a94e-d07b25c6f143';
+            var page = document.querySelector('#AnimeFetcherConfigPage');
+            var library = page.querySelector('#ProblemLibrary');
+            var status = page.querySelector('#ProblemStatus');
+            var output = page.querySelector('#ProblemText');
+            var copy = page.querySelector('#CopyProblems');
+
+            page.addEventListener('pageshow', function () {
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    page.querySelector('#TitleLanguage').value = config.TitleLanguage;
+                    page.querySelector('#FixNumbering').checked = config.FixNumbering;
+                });
+                ApiClient.getUserViews({}, ApiClient.getCurrentUserId()).then(function (result) {
+                    library.innerHTML = '';
+                    result.Items.forEach(function (view) {
+                        library.add(new Option(view.Name, view.Id));
+                    });
+                });
+            });
+
+            page.querySelector('#AnimeFetcherConfigForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    config.TitleLanguage = page.querySelector('#TitleLanguage').value;
+                    config.FixNumbering = page.querySelector('#FixNumbering').checked;
+                    ApiClient.updatePluginConfiguration(pluginId, config).then(Dashboard.processPluginConfigurationUpdateResult);
+                });
+                return false;
+            });
+
+            page.querySelector('#ListProblems').addEventListener('click', function () {
+                status.textContent = 'Reading your library...';
+                ApiClient.getItems(ApiClient.getCurrentUserId(), {
+                    ParentId: library.value,
+                    IncludeItemTypes: 'Series,Movie',
+                    Recursive: true,
+                    Fields: 'Path,Overview,ProviderIds',
+                    SortBy: 'SortName'
+                }).then(function (result) {
+                    var items = result.Items.filter(function (item) { return item.Type === 'Series' || item.Type === 'Movie'; });
+                    var lines = [];
+                    items.forEach(function (item) {
+                        var problems = [];
+                        if (!(item.ProviderIds && item.ProviderIds.AniList)) { problems.push('no AniList match'); }
+                        if (!item.Overview) { problems.push('no plot'); }
+                        if (!(item.ImageTags && item.ImageTags.Primary)) { problems.push('no poster'); }
+                        if (problems.length) {
+                            var file = (item.Path || item.Name).split(/[\\/]/).pop();
+                            lines.push(file + ' | shown as: ' + item.Name + ' (' + (item.ProductionYear || '?') + ') | ' + problems.join(', '));
+                        }
+                    });
+                    status.textContent = lines.length + ' of ' + items.length + ' titles have a problem.';
+                    output.value = lines.join('\n');
+                    output.style.display = copy.style.display = lines.length ? '' : 'none';
+                }).catch(function () {
+                    status.textContent = 'Could not read the library.';
+                });
+            });
+
+            copy.addEventListener('click', function () {
+                output.focus();
+                output.select();
+                output.setSelectionRange(0, output.value.length);
+                status.textContent = document.execCommand('copy') ? 'Copied.' : 'Could not copy. Press and hold the list to copy it.';
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

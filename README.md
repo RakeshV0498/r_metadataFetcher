@@ -69,3 +69,20 @@ match, plot or poster, with a button to copy the list. It works on a phone.
 ```sh
 dotnet test Jellyfin.Plugin.MetadataFetcher.Tests
 ```
+
+# Anime Fetcher
+
+A second plugin in the same repository URL, for anime series and films, using
+[AniList](https://anilist.co) (no key needed).
+
+- Reads fansub style names: `[Group] Title - 57 (1080p) [ABCD1234].mkv`.
+- Corrects season and episode numbers: with a 25 episode first season, `Title - 26` becomes
+  season 2, episode 1. Files are not renamed.
+- Shows English, Romaji or Japanese titles.
+
+Install **Anime Fetcher** from the Catalog. Keep anime in its own library, with one folder per
+show, and tick **Anime Fetcher** for Series, Season, Episode (or Movie) metadata and images,
+above the other providers.
+
+AniList has few episode titles and no episode plots. Shows that AniList splits or numbers
+differently may need **Identify**.
