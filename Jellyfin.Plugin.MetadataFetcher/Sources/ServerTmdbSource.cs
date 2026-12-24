@@ -46,9 +46,17 @@ public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> config
         foreach (var title in query.Titles.Take(3))
         {
             var results = await QueryAsync(new MovieInfo { Name = title, Year = query.Year, MetadataLanguage = language }, cancellationToken).ConfigureAwait(false);
-            if (results.Count == 0 && query.Year is not null)
+
+            // The year in a file name can be wrong, so look without it when nothing fits.
+            if (query.Year is not null && MatchScorer.PickBest(query, results) is null)
             {
-                results = await QueryAsync(new MovieInfo { Name = title, MetadataLanguage = language }, cancellationToken).ConfigureAwait(false);
+                var anyYear = await QueryAsync(new MovieInfo { Name = title, MetadataLanguage = language }, cancellationToken).ConfigureAwait(false);
+                results = results.Concat(anyYear).DistinctBy(c => c.Id).ToList();
+            }
+
+            if (title == query.Titles[0])
+            {
+                results = TrustSoleHit(title, query.Year, results);
             }
 
             foreach (var candidate in results)
@@ -103,6 +111,21 @@ public class ServerTmdbSource(IServerTmdb tmdb, Func<PluginConfiguration> config
         }
 
         return new MovieDetails(candidate) { PremiereDate = hit.PremiereDate };
+    }
+
+    // TMDb matches alternative titles but returns only the main one ("Surya's Saturday" is listed as
+    // "Saripodhaa Sanivaaram"). When a long enough title finds exactly one film from about the right
+    // year, that is taken as a match on such a title.
+    private static List<Candidate> TrustSoleHit(string title, int? year, List<Candidate> results)
+    {
+        if (results.Count != 1 || year is null || results[0].Year is not int found)
+        {
+            return results;
+        }
+
+        var words = title.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        var trusted = (words >= 2 && found == year) || (words >= 3 && Math.Abs(found - year.Value) <= 2);
+        return trusted ? [results[0] with { AlternateTitles = [title] }] : results;
     }
 
     private static Candidate? ToCandidate(RemoteSearchResult result)

@@ -106,7 +106,9 @@
                     SortBy: 'SortName'
                 }).then(function (result) {
                     var lines = [];
-                    result.Items.forEach(function (item) {
+                    // Collections can be returned alongside films; they are not files.
+                    var movies = result.Items.filter(function (item) { return item.Type === 'Movie'; });
+                    movies.forEach(function (item) {
                         var problems = [];
                         if (!(item.ProviderIds && item.ProviderIds.Tmdb)) { problems.push('no TMDb match'); }
                         if (!item.Overview) { problems.push('no plot'); }
@@ -117,7 +119,7 @@
                             lines.push(file + ' | shown as: ' + item.Name + ' (' + (item.ProductionYear || '?') + ') | ' + problems.join(', '));
                         }
                     });
-                    status.textContent = lines.length + ' of ' + result.Items.length + ' movies have a problem.';
+                    status.textContent = lines.length + ' of ' + movies.length + ' movies have a problem.';
                     output.value = lines.join('\n');
                     output.style.display = copy.style.display = lines.length ? '' : 'none';
                 }).catch(function () {

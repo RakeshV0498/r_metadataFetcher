@@ -189,6 +189,19 @@ public class SourceTests
         Assert.Equal("3", details?.Match.TmdbId);
     }
 
+    [Theory]
+    [InlineData("Surya's Saturday (2024)", "Saripodhaa Sanivaaram", 2024, true)]
+    [InlineData("Saturday (2024)", "Saripodhaa Sanivaaram", 2024, false)]
+    [InlineData("Surya's Saturday (2024)", "Something Else", 2019, false)]
+    public async Task ServerTmdb_TrustsSoleHitOnlyForLongTitlesNearTheYear(string name, string found, int year, bool matches)
+    {
+        var finder = ServerFinder(new FakeServerTmdb(_ => [Hit("9", found, year)]), _ => """{"query":{"search":[]}}""");
+
+        var details = await finder.FindAsync(new MovieInfo { Name = name }, CancellationToken.None);
+
+        Assert.Equal(matches, details is not null);
+    }
+
     [Fact]
     public async Task ServerTmdb_ReplacesOtherTitleThroughImdbId()
     {

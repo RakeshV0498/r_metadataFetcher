@@ -15,7 +15,8 @@ public static class MatchScorer
     {
         var names = candidate.AlternateTitles.Append(candidate.Title).Append(candidate.OriginalTitle)
             .Where(n => !string.IsNullOrWhiteSpace(n))
-            .Select(n => Normalize(n!))
+            .SelectMany(n => WithoutSubtitle(n!))
+            .Select(Normalize)
             .ToList();
         var best = 0d;
         foreach (var title in query.Titles.Select(Normalize))
@@ -28,8 +29,11 @@ public static class MatchScorer
 
         if (query.Year is int year)
         {
+            // Two years out is forgiven only for long titles, which are unlikely to be shared by another film.
+            var twoYears = query.Titles.Count > 0 && query.Titles[0].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 3 ? 0.12 : 0.5;
+
             // An entry without a date must not tie with one whose year is confirmed.
-            best -= candidate.Year is int found ? Math.Abs(year - found) switch { 0 => 0, 1 => 0.05, _ => 0.5 } : 0.03;
+            best -= candidate.Year is int found ? Math.Abs(year - found) switch { 0 => 0, 1 => 0.05, 2 => twoYears, _ => 0.5 } : 0.03;
         }
 
         return best;
@@ -112,14 +116,60 @@ public static class MatchScorer
         return builder.ToString().Trim().Normalize(NormalizationForm.FormC);
     }
 
+    // "John Wick: Chapter 3 - Parabellum" is also "John Wick: Chapter 3". Only for numbered films:
+    // otherwise every "Series - Subtitle" would look like the first film.
+    private static IEnumerable<string> WithoutSubtitle(string name)
+    {
+        yield return name;
+        var dash = name.IndexOf(" - ", StringComparison.Ordinal);
+        if (dash > 0 && name[..dash].Any(char.IsDigit))
+        {
+            yield return name[..dash];
+        }
+    }
+
+    // "The Hangover Part II" and "Hangover 2" are written the same way before comparing.
+    private static string Canonical(string value)
+    {
+        var words = value.Split(' ').Select(w => w switch
+        {
+            "ii" => "2", "iii" => "3", "iv" => "4", "vi" => "6", "vii" => "7", "viii" => "8", "ix" => "9", _ => w
+        }).ToList();
+        var kept = words.Where(w => w is not ("the" or "part")).ToList();
+        return string.Join(' ', kept.Count > 0 ? kept : words);
+    }
+
+    // The same words in another order or spacing: "Salaar Cease Fire Part 1", "Salaar Part 1 Ceasefire".
+    private static bool SameWords(string a, string b)
+    {
+        var rest = a.Replace(" ", string.Empty, StringComparison.Ordinal);
+        var words = b.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var word in words.OrderByDescending(w => w.Length))
+        {
+            var at = rest.IndexOf(word, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return false;
+            }
+
+            rest = rest.Remove(at, word.Length).Insert(at, "|");
+        }
+
+        return words.Length >= 3 && rest.All(c => c == '|');
+    }
+
     private static double Similarity(string a, string b)
     {
+        a = Canonical(a);
+        b = Canonical(b);
+
         // Different numbers mean a different film, e.g. a sequel.
         if (Numbers(a) != Numbers(b))
         {
             return 0;
         }
 
+        var reordered = SameWords(a, b);
         a = a.Replace(" ", string.Empty, StringComparison.Ordinal);
         b = b.Replace(" ", string.Empty, StringComparison.Ordinal);
         if (a.Length == 0 || b.Length == 0)
@@ -128,6 +178,11 @@ public static class MatchScorer
         }
 
         var letters = 1d - ((double)Distance(a, b) / Math.Max(a.Length, b.Length));
+
+        if (reordered)
+        {
+            letters = Math.Max(letters, 0.95);
+        }
 
         // Spellings that sound the same count as nearly identical, but below an exact match.
         return a.Length >= 4 && Sound(a) == Sound(b) ? Math.Max(letters, 0.95) : letters;
@@ -154,8 +209,7 @@ public static class MatchScorer
     }
 
     private static string Numbers(string value) =>
-        string.Join(',', value.Split(' ').Where(w => w.All(char.IsDigit) || w is "ii" or "iii" or "iv")
-            .Select(w => w switch { "ii" => "2", "iii" => "3", "iv" => "4", _ => w }));
+        string.Join(',', value.Split(' ').Where(w => w.All(char.IsDigit)).Order(StringComparer.Ordinal));
 
     private static int Distance(string a, string b)
     {

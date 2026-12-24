@@ -42,11 +42,18 @@ public sealed record TitleQuery(IReadOnlyList<string> Titles, int? Year)
             ("ee", "i"), ("i", "ee"), ("oo", "u"), ("u", "oo"), ("w", "v"), ("v", "w")
         }.Select(x => Regex.Replace(title, x.Item1, x.Item2, RegexOptions.IgnoreCase));
 
+        // Two words that are one in the database: "Hang Over", "Body Guard".
+        var words = title.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var joined = Enumerable.Range(0, Math.Max(0, words.Length - 1))
+            .Where(i => words[i].All(char.IsLetter) && words[i + 1].All(char.IsLetter))
+            .Select(i => string.Join(' ', words.Take(i).Append(words[i] + words[i + 1].ToLowerInvariant()).Concat(words.Skip(i + 2))))
+            .Take(4);
+
         // Capped, because each spelling is another search.
-        return lengthened.Prepend(shortened).Concat(swapped)
+        return joined.Concat(lengthened.Prepend(shortened)).Concat(swapped)
             .Where(t => !t.Equals(title, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(14);
+            .Take(18);
     }
 
     /// <summary>
@@ -85,6 +92,7 @@ public static partial class TitleCleaner
         // Underscores first, so that a site name next to one is seen as a word.
         text = text.Replace('_', ' ');
         text = SiteRegex().Replace(text, " ");
+        text = HashtagRegex().Replace(text, " ");
         text = text.Trim(' ', '-', '.');
         text = LeadingTagRegex().Replace(text, string.Empty);
         // Dots separate words only in names that have no spaces; otherwise keep "Mr. X".
@@ -143,11 +151,34 @@ public static partial class TitleCleaner
             .Distinct()
             .ToList();
 
+        // Names often add a subtitle or a "1" that databases lack.
+        foreach (var title in titles.ToList())
+        {
+            var sequel = SequelRegex().Match(title);
+            if (sequel.Success)
+            {
+                Add(titles, sequel.Groups["main"].Value);
+            }
+
+            Add(titles, FirstPartRegex().Replace(title, string.Empty));
+        }
+
         return new TitleQuery(titles, year)
         {
             Language = stated.Count == 1 ? LanguageCodes.GetValueOrDefault(stated[0]) : null
         };
     }
+
+    // "Jurassic Park III The Lost World": everything up to the sequel number.
+    [GeneratedRegex(@"^(?<main>.*\p{L}.*?\s([2-9]|II|III|IV|VI|VII|VIII))\s+\p{L}.*$")]
+    private static partial Regex SequelRegex();
+
+    // "Spy Kids 1", "Saw I": the first film is listed without a number.
+    [GeneratedRegex(@"(?<=\p{L}{2,})\s(1|I)$")]
+    private static partial Regex FirstPartRegex();
+
+    [GeneratedRegex(@"#\w+")]
+    private static partial Regex HashtagRegex();
 
     private static void Add(List<string> titles, string title)
     {
@@ -194,7 +225,7 @@ public static partial class TitleCleaner
     private static partial Regex YearRegex();
 
     [GeneratedRegex(
-        @"(?<![\p{L}\p{N}])(\d{3,4}p|4k|uhd|web[- ]?dl|web[- ]?rip|hd[- ]?rip|blu[- ]?ray|b[dr][- ]?rip|dvd[- ]?(rip|scr)|pre[- ]?dvd|hd[- ]?tv|hd[- ]?cam|cam[- ]?rip|true[- ]?hd|x26[45]|h ?26[45]|hevc|xvid|aac|ac3|dd[p+]?[ .]?5[ .]1|10bit|hdr|remux|proper|repack|unrated|esubs?|untouched|\d+(\.\d+)? ?[gm]b)(?![\p{L}\p{N}])",
+        @"(?<![\p{L}\p{N}])(\d{3,4}p|4k|uhd|web[- ]?dl|web[- ]?rip|hd[- ]?rip|blu[- ]?ray|b[dr][- ]?rip|dvd[- ]?(rip|scr)|pre[- ]?dvd|hd[- ]?tv|hd[- ]?cam|cam[- ]?rip|true[- ]?hd|x26[45]|h ?26[45]|hevc|xvid|aac|ac3|dd[p+]?[ .]?5[ .]1|10bit|hdr|remux|proper|repack|unrated|esubs?|untouched|extended|remastered|director'?s[- ]cut|theatrical|full[- ]movie|dubbed|watch[- ]online|hd|\d+(\.\d+)? ?[gm]b)(?![\p{L}\p{N}])",
         RegexOptions.IgnoreCase)]
     private static partial Regex ReleaseTagRegex();
 

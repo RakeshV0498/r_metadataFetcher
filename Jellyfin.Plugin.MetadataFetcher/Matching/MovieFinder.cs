@@ -60,6 +60,7 @@ public class MovieFinder(IEnumerable<IMovieSource> sources, ILogger<MovieFinder>
 
         foreach (var source in enabled)
         {
+            logger.LogInformation("Searching {Source} for {Titles} ({Year})", source.Name, string.Join(" / ", query.Titles.Take(3)), query.Year);
             var details = await TryAsync(source, async () =>
             {
                 var hits = await source.SearchAsync(query, language, cancellationToken).ConfigureAwait(false);
@@ -68,9 +69,12 @@ public class MovieFinder(IEnumerable<IMovieSource> sources, ILogger<MovieFinder>
             }).ConfigureAwait(false);
             if (details is not null)
             {
+                logger.LogInformation("Matched {Name} to {Title} ({Id})", info.Name, details.Match.Title, details.Match.Key);
                 return await LinkToServerTmdbAsync(details, enabled, language, cancellationToken).ConfigureAwait(false);
             }
         }
+
+        logger.LogInformation("No confident match for {Name}", info.Name);
 
         return null;
     }

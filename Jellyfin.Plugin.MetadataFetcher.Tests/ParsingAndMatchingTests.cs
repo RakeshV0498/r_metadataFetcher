@@ -70,6 +70,32 @@ public class ParsingAndMatchingTests
         Assert.Equal("2", MatchScorer.PickBest(query with { Language = "ta" }, remakes.Skip(1))?.Id);
     }
 
+    [Theory]
+    [InlineData("The.A.Team.EXTENDED.2010.720p.mp4", "The A Team")]
+    [InlineData("Panchamirtham Tamil Full Movie HD _ Jayaram, Saranya Mohan #latesttamilmovies.mp4", "Panchamirtham")]
+    public void Parse_DropsUploadWords(string name, string title) =>
+        Assert.Equal(title, TitleCleaner.Parse(name).Titles[0]);
+
+    [Theory]
+    [InlineData("Jurassic Park III The Lost World (2001).mkv", "Jurassic Park III")]
+    [InlineData("Spy Kids 1 (2001).mp4", "Spy Kids")]
+    [InlineData("Saw.I.2004.mp4", "Saw")]
+    public void Parse_OffersTitleWithoutExtras(string name, string title) =>
+        Assert.Contains(title, TitleCleaner.Parse(name).Titles);
+
+    [Theory]
+    [InlineData("The Hang Over 2", 2011, "The Hangover Part II", 2011)]
+    [InlineData("John Wick Chapter 3", 2017, "John Wick: Chapter 3 - Parabellum", 2019)]
+    [InlineData("Salaar Cease Fire - Part 1", 2023, "Salaar: Part 1 - Ceasefire", 2023)]
+    public void PickBest_AcceptsOtherWaysOfWritingATitle(string file, int year, string found, int foundYear) =>
+        Assert.NotNull(MatchScorer.PickBest(new TitleQuery([file], year), [new Candidate("x", "1", found) { Year = foundYear }]));
+
+    [Theory]
+    [InlineData("Mission Impossible", 2018, "Mission: Impossible - Fallout", 2018)]
+    [InlineData("The Hangover", 2009, "The Hangover Part II", 2011)]
+    public void PickBest_DoesNotTakeASequelForTheFirstFilm(string file, int year, string found, int foundYear) =>
+        Assert.Null(MatchScorer.PickBest(new TitleQuery([file], year), [new Candidate("x", "1", found) { Year = foundYear }]));
+
     [Fact]
     public void Parse_OffersAlternateTitles()
     {
@@ -92,6 +118,7 @@ public class ParsingAndMatchingTests
     [InlineData("K.G.F Chapter 1", 2018, "K.G.F: Chapter 2", 2018)]
     [InlineData("Don", 2006, "Don", 1978)]
     [InlineData("Lucia", 2013, "Lucky", 2013)]
+    [InlineData("Fear", 2025, "Fear", 2023)]
     public void PickBest_RejectsDifferentFilms(string title, int year, string found, int foundYear)
     {
         var best = MatchScorer.PickBest(

@@ -18,7 +18,7 @@ NAME = "Jellyfin.Plugin.MetadataFetcher"
 BASE_URL = "https://raw.githubusercontent.com/RakeshV0498/r_metadataFetcher/main"
 GUID = "7c1f4d2a-93be-4a58-b0c6-2f8d5e417a9b"
 TARGET_ABI = "10.11.0.0"
-CHANGELOG = "Add a list of problem movies to the settings page."
+CHANGELOG = "Match more sequels, subtitles, wrong years and upload names; log each lookup."
 
 
 def main():
